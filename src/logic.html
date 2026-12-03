@@ -1,0 +1,158 @@
+<script>
+/**
+ * 검색·묶음·합계 로직. 화면(index.html)에서 쓰고, test/ 의 Node 테스트에서도 그대로 읽어 검사한다.
+ * 브라우저나 Apps Script 기능을 쓰지 않는 순수 함수만 둔다.
+ */
+var Logic = (function () {
+  // 합계에 넣는 진행상태. 윗치폼 상태 이름이 바뀌면 여기만 고친다.
+  var VALID_STATUSES = ['입금확인', '결제완료'];
+  // 이 글자가 들어간 상태는 취소로 보고 목록에서 뺀다.
+  var CANCEL_PATTERN = /취소|환불/;
+
+  /** 이름 비교용: 공백·숫자·기호를 빼고 소문자로. "박지원 6254" → "박지원" */
+  function normName(s) {
+    return String(s == null ? '' : s).normalize('NFC').replace(/[\s\d\-_.,()·\/]/g, '').toLowerCase();
+  }
+
+  /** 검색어를 이름 부분과 숫자 부분으로 나눈다. 숫자가 4자리보다 길면 마지막 4자리만 쓴다. */
+  function parseQuery(q) {
+    var digits = String(q == null ? '' : q).replace(/\D/g, '');
+    return { name: normName(q), digits: digits.length > 4 ? digits.slice(-4) : digits };
+  }
+
+  /** 'valid'(합계 포함) | 'cancelled'(목록 제외) | 'pending'(입금 미확인 등) */
+  function statusKind(status) {
+    var s = String(status == null ? '' : status).trim();
+    if (VALID_STATUSES.indexOf(s) >= 0) return 'valid';
+    if (CANCEL_PATTERN.test(s)) return 'cancelled';
+    return 'pending';
+  }
+
+  function customerKey(order) {
+    return normName(order.name) + '|' + (order.last4 || '');
+  }
+
+  function completionKey(sourceName, orderNo) {
+    return sourceName + '|' + orderNo;
+  }
+
+  /**
+   * 모든 시트의 주문을 손님(이름 + 뒤 4자리) 단위로 묶는다.
+   * 취소된 주문은 손님 목록을 만들지 않고, 같은 이름의 손님에게 "취소 건수"로만 붙인다.
+   */
+  function groupCustomers(sources) {
+    var byKey = {};
+    var list = [];
+    var cancelled = [];
+    (sources || []).forEach(function (src) {
+      (src.orders || []).forEach(function (o) {
+        if (statusKind(o.status) === 'cancelled') { cancelled.push({ source: src.name, order: o }); return; }
+        var key = customerKey(o);
+        var c = byKey[key];
+        if (!c) {
+          c = byKey[key] = { key: key, name: o.name.replace(/\d+\s*$/, '').trim() || o.name, last4: o.last4 || '', nickname: o.nickname || '', bySource: {}, cancelled: [] };
+          list.push(c);
+        }
+        (c.bySource[src.name] = c.bySource[src.name] || []).push(o);
+      });
+    });
+    cancelled.forEach(function (x) {
+      var n = normName(x.order.name);
+      list.forEach(function (c) {
+        if (c.key.split('|')[0] === n && (!x.order.last4 || x.order.last4 === c.last4)) c.cancelled.push(x);
+      });
+    });
+    list.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+    return list;
+  }
+
+  /**
+   * 검색. 이름은 부분 일치(정확히 같은 이름이 있으면 그것만), 숫자는 뒤 4자리의 앞에서부터 일치.
+   * 손님이 한 명이면 바로 그 손님, 여러 명이면 후보 목록을 보여 주면 된다.
+   */
+  function search(customers, query) {
+    var q = parseQuery(query);
+    if (!q.name && !q.digits) return [];
+    var matches = (customers || []).filter(function (c) {
+      var n = c.key.split('|')[0];
+      if (q.name && n.indexOf(q.name) < 0) return false;
+      if (q.digits && c.last4.indexOf(q.digits) !== 0) return false;
+      return true;
+    });
+    if (q.name) {
+      var exact = matches.filter(function (c) { return c.key.split('|')[0] === q.name; });
+      if (exact.length) matches = exact;
+    }
+    return matches;
+  }
+
+  /** 손님 한 명의 시트별 주문·금액과 부스 합계, 특전 여부. */
+  function summarize(customer, sources, completions, bonuses, threshold) {
+    completions = completions || {};
+    var boothTotal = 0;
+    var perSource = (sources || []).map(function (src) {
+      var orders = (customer.bySource[src.name] || []).map(function (o) {
+        return {
+          order: o,
+          kind: statusKind(o.status),
+          done: !!completions[completionKey(src.name, o.orderNo)]
+        };
+      });
+      orders.sort(function (a, b) {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        return a.order.time < b.order.time ? -1 : a.order.time > b.order.time ? 1 : 0;
+      });
+      var validTotal = 0, openValid = 0, openPending = 0, doneCount = 0;
+      orders.forEach(function (x) {
+        if (x.kind === 'valid') validTotal += x.order.total;
+        if (x.done) doneCount++;
+        else if (x.kind === 'valid') openValid++;
+        else openPending++;
+      });
+      boothTotal += validTotal;
+      return {
+        name: src.name, color: src.color, orders: orders, validTotal: validTotal,
+        openValid: openValid, openPending: openPending, doneCount: doneCount
+      };
+    });
+    return {
+      sources: perSource,
+      boothTotal: boothTotal,
+      threshold: threshold,
+      eligible: boothTotal >= threshold,
+      shortBy: Math.max(0, threshold - boothTotal),
+      bonusGiven: !!(bonuses || {})[customer.key],
+      cancelledCount: customer.cancelled.length
+    };
+  }
+
+  /** 탭에 띄울 시트별 현황: 유효 주문 수, 미수령 수. */
+  function sourceStats(source, completions) {
+    var total = 0, open = 0;
+    (source.orders || []).forEach(function (o) {
+      if (statusKind(o.status) === 'cancelled') return;
+      total++;
+      if (!(completions || {})[completionKey(source.name, o.orderNo)]) open++;
+    });
+    return { total: total, open: open };
+  }
+
+  function formatWon(n) {
+    return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
+  }
+
+  return {
+    VALID_STATUSES: VALID_STATUSES,
+    normName: normName,
+    parseQuery: parseQuery,
+    statusKind: statusKind,
+    customerKey: customerKey,
+    completionKey: completionKey,
+    groupCustomers: groupCustomers,
+    search: search,
+    summarize: summarize,
+    sourceStats: sourceStats,
+    formatWon: formatWon
+  };
+})();
+</script>

@@ -1,0 +1,9 @@
+{
+  "name": "witchform-sheetmanager",
+  "private": true,
+  "description": "윗치폼 주문 조회 웹앱 (Google Apps Script)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "preview": "node tools/build-preview.js"
+  }
+}
