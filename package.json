@@ -4,6 +4,8 @@
   "description": "윗치폼 주문 조회 웹앱 (Google Apps Script)",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "preview": "node tools/build-preview.js"
+    "preview": "node tools/build-preview.js",
+    "test-sheets": "node tools/export-test-sheets.js",
+    "ui-check": "node tools/build-preview.js && python3 tools/ui-check.py"
   }
 }

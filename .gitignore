@@ -6,8 +6,9 @@
 data/
 private/
 
-# clasp 로그인 정보
+# clasp 로그인 정보와 사람마다 다른 프로젝트 연결
 .clasprc.json
+.clasp.json
 
 # OS / 편집기
 .DS_Store

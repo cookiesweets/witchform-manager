@@ -86,6 +86,27 @@ test('설정 탭: 빈 행은 건너뛰고 잘못된 색은 기본색으로', () 
   assert.equal(s[1].tab, 'Sheet1');
 });
 
+test('설정 탭: 같은 표시 이름이 두 번 나오면 두 번째를 오류로 표시', () => {
+  const s = code.parseSourceRows_([
+    ['서가람', 'https://docs.google.com/spreadsheets/d/a', '', ''],
+    ['서가람', 'https://docs.google.com/spreadsheets/d/b', '', '']
+  ]);
+  assert.equal(s[0].error, undefined);
+  assert.equal(s[1].name, '서가람 (중복)');
+  assert.match(s[1].error, /두 번/);
+});
+
+test('읽을 탭 고르기: 탭 이름 > 주소의 gid > 첫 탭', () => {
+  const tab = (name, id) => ({ getName: () => name, getSheetId: () => id });
+  const sheets = [tab('주문', 0), tab('정리', 777)];
+  const url = 'https://docs.google.com/spreadsheets/d/x/edit#gid=777';
+  assert.equal(code.pickSheet_(sheets, '주문', url).getName(), '주문');
+  assert.equal(code.pickSheet_(sheets, '', url).getName(), '정리');
+  assert.equal(code.pickSheet_(sheets, '', 'https://docs.google.com/spreadsheets/d/x/edit').getName(), '주문');
+  assert.equal(code.pickSheet_(sheets, '', 'https://docs.google.com/spreadsheets/d/x/edit#gid=5').getName(), '주문');
+  assert.equal(code.pickSheet_(sheets, '없는탭', url), null);
+});
+
 // ---- 화면 로직: 검색 ------------------------------------------------------------
 
 test('진행상태 분류', () => {

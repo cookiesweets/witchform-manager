@@ -107,6 +107,7 @@ function getData() {
   var admin = adminSpreadsheet_();
   var settings = readSettings_(admin);
   var sources = settings.sources.map(function (src) {
+    if (src.error) return { name: src.name, color: src.color, orders: [], error: src.error };
     try {
       var values = readSourceValues_(src);
       return { name: src.name, color: src.color, orders: extractOrders_(values) };
@@ -153,16 +154,26 @@ function readSettings_(admin) {
   return { threshold: threshold, sources: parseSourceRows_(rows) };
 }
 
-/** 설정 탭의 시트 목록 행을 정리한다. 이름이나 주소가 비어 있는 행은 건너뛴다. */
+/**
+ * 설정 탭의 시트 목록 행을 정리한다. 이름이나 주소가 비어 있는 행은 건너뛴다.
+ * 완료 기록은 표시 이름으로 저장되므로, 같은 표시 이름이 두 번 나오면 오류로 표시한다.
+ */
 function parseSourceRows_(rows) {
   var sources = [];
+  var seen = {};
   rows.forEach(function (r) {
     var name = String(r[0] || '').trim();
     var url = String(r[1] || '').trim();
     if (!name || !url) return;
     var color = String(r[3] || '').trim();
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) color = DEFAULT_COLORS[sources.length % DEFAULT_COLORS.length];
-    sources.push({ name: name, url: url, tab: String(r[2] || '').trim(), color: color });
+    var src = { name: name, url: url, tab: String(r[2] || '').trim(), color: color };
+    if (seen[name]) {
+      src.name = name + ' (중복)';
+      src.error = '설정 탭에 "' + name + '" 표시 이름이 두 번 있어요. 이름을 서로 다르게 바꿔 주세요.';
+    }
+    seen[name] = true;
+    sources.push(src);
   });
   return sources;
 }
@@ -172,9 +183,22 @@ function readSourceValues_(src) {
     throw new Error('시트 주소가 올바르지 않아요. 구글 시트 주소(https://docs.google.com/spreadsheets/...)를 넣어 주세요.');
   }
   var ss = SpreadsheetApp.openByUrl(src.url);
-  var sheet = src.tab ? ss.getSheetByName(src.tab) : ss.getSheets()[0];
-  if (!sheet) throw new Error('"' + src.tab + '" 탭을 찾지 못했어요.');
+  var sheet = pickSheet_(ss.getSheets(), src.tab, src.url);
+  if (!sheet) throw new Error(src.tab ? '"' + src.tab + '" 탭을 찾지 못했어요.' : '시트에 탭이 없어요.');
   return sheet.getDataRange().getValues();
+}
+
+/**
+ * 읽을 탭 고르기: 탭 이름이 있으면 그 탭, 없으면 주소의 gid(주소를 복사할 때 보고 있던 탭), 그것도 없으면 첫 탭.
+ */
+function pickSheet_(sheets, tabName, url) {
+  if (tabName) return sheets.filter(function (s) { return s.getName() === tabName; })[0] || null;
+  var m = /[#&?]gid=(\d+)/.exec(String(url || ''));
+  if (m) {
+    var byGid = sheets.filter(function (s) { return String(s.getSheetId()) === m[1]; })[0];
+    if (byGid) return byGid;
+  }
+  return sheets[0] || null;
 }
 
 function readLog_(admin, tabName) {
@@ -189,7 +213,13 @@ function appendRows_(tabName, rows) {
   try {
     var sheet = adminSpreadsheet_().getSheetByName(tabName);
     if (!sheet) throw new Error('"' + tabName + '" 탭이 없어요. "초기 설정"을 먼저 실행해 주세요.');
-    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    var start = sheet.getLastRow() + 1;
+    var lack = start + rows.length - 1 - sheet.getMaxRows();
+    if (lack > 0) sheet.insertRowsAfter(sheet.getMaxRows(), lack);
+    var range = sheet.getRange(start, 1, rows.length, rows[0].length);
+    // 시트 이름·주문번호·손님 키가 숫자나 날짜로 바뀌지 않도록 B~C열은 글자 서식으로 쓴다.
+    range.offset(0, 1, rows.length, 2).setNumberFormat('@');
+    range.setValues(rows);
   } finally {
     lock.releaseLock();
   }
