@@ -1,11 +1,14 @@
 // 테스트용 가짜 주문 데이터를 CSV로 내보낸다. 구글 시트로 가져와 실제 배포 테스트에 쓴다.
-// 사용법: node tools/export-test-sheets.js  → preview/test-sheets/*.csv
+// 사용법: node tools/export-test-sheets.js  → sample-sheets/*.csv
+// 결과 CSV는 저장소에 같이 올린다(비개발자가 GitHub에서 바로 받을 수 있게).
+// test/fixtures/*.json을 고치면 이 스크립트를 다시 실행해 CSV도 맞춘다(테스트가 확인함).
 const fs = require('node:fs');
 const path = require('node:path');
 const { fixture } = require('../test/load');
 
 const root = path.join(__dirname, '..');
-const outDir = path.join(root, 'preview', 'test-sheets');
+const outDir = path.join(root, 'sample-sheets');
+const SHEETS = [['garam', '테스트_서가람_주문.csv'], ['narae', '테스트_윤나래_주문.csv']];
 
 function cell(v) {
   if (v == null) return '';
@@ -20,8 +23,16 @@ function toCsv(rows) {
   return rows.map(r => r.slice(0, width).map(cell).join(',')).join('\n') + '\n';
 }
 
-fs.mkdirSync(outDir, { recursive: true });
-for (const [name, file] of [['garam', '테스트_서가람_주문.csv'], ['narae', '테스트_윤나래_주문.csv']]) {
-  fs.writeFileSync(path.join(outDir, file), toCsv(fixture(name)));
-  console.log(path.join('preview', 'test-sheets', file));
+function buildCsvs() {
+  return SHEETS.map(([name, file]) => ({ file, csv: toCsv(fixture(name)) }));
+}
+
+module.exports = { buildCsvs, outDir };
+
+if (require.main === module) {
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const { file, csv } of buildCsvs()) {
+    fs.writeFileSync(path.join(outDir, file), csv);
+    console.log(path.join('sample-sheets', file));
+  }
 }
