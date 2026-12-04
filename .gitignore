@@ -3,6 +3,7 @@
 *.xls
 *.csv
 !test/fixtures/*.csv
+!sample-sheets/*.csv
 data/
 private/
 

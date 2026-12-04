@@ -1,5 +1,5 @@
 {
-  "name": "witchform-sheetmanager",
+  "name": "witchform-manager",
   "private": true,
   "description": "윗치폼 주문 조회 웹앱 (Google Apps Script)",
   "scripts": {
