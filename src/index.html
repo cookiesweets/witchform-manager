@@ -140,6 +140,87 @@
     @media (max-width: 600px) {
       .initials { grid-template-columns: repeat(8, 1fr); }
     }
+
+    /* ---- 그라데이션 테마 (색과 장식만. 크기·배치는 위 규칙을 따른다) ------------------------------
+       연보라~하늘색 배경, 은은한 구름과 반짝임, 반투명 흰 카드. 판매자 색(설정 탭의 색)은 그대로 쓴다. */
+    :root {
+      --ink: #27245a;
+      --muted: #7a76a3;
+      --line: #e3dcfb;
+      --bg: rgba(237, 233, 254, 0.75);
+      --card: rgba(255, 255, 255, 0.72);
+      --glass-edge: rgba(255, 255, 255, 0.85);
+      --glass-shadow: 0 6px 20px rgba(91, 75, 214, 0.10);
+      --violet: #5b4bd6;
+      --violet-deep: #3f3492;
+      --night: #34305f;
+      --good: #047857;
+      --good-bg: #d6f7ea;
+      --mint: linear-gradient(90deg, #d8f8ec, #cdf3f1);
+    }
+    html { min-height: 100%; background: linear-gradient(165deg, #efe8ff 0%, #e6e4ff 35%, #dfe9ff 70%, #dcefff 100%) fixed; }
+    body { background: transparent; position: relative; min-height: 100vh; }
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(ellipse 38% 9% at 18% 12%, rgba(255,255,255,0.9), transparent 70%),
+        radial-gradient(ellipse 30% 7% at 30% 15%, rgba(255,255,255,0.6), transparent 70%),
+        radial-gradient(ellipse 42% 10% at 82% 48%, rgba(255,255,255,0.75), transparent 70%),
+        radial-gradient(ellipse 34% 8% at 20% 86%, rgba(255,255,255,0.8), transparent 70%),
+        radial-gradient(circle at 88% 9%, rgba(255,255,255,0.95) 0 2px, transparent 3px),
+        radial-gradient(circle at 93% 30%, rgba(255,255,255,0.9) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 6% 40%, rgba(255,255,255,0.9) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 70% 78%, rgba(255,255,255,0.9) 0 2px, transparent 3px),
+        radial-gradient(circle at 40% 62%, rgba(255,255,255,0.8) 0 1px, transparent 2px);
+    }
+
+    /* 반짝임: 별 모양 글자 하나를 그림자로 여러 자리에 찍는다. */
+    body::after {
+      content: "\2726"; position: fixed; top: 22%; right: 4%; z-index: -1; pointer-events: none;
+      font-size: 22px; line-height: 1; color: rgba(255, 255, 255, 0.95);
+      text-shadow: 0 0 8px rgba(255,255,255,0.9), -46vw 30vh 0 rgba(255,255,255,0.8), -88vw 8vh 0 rgba(255,255,255,0.7), -20vw 58vh 0 rgba(255,255,255,0.85), -70vw 66vh 0 rgba(255,255,255,0.75);
+    }
+    .tabs, .searchbar, footer {
+      background: rgba(255, 255, 255, 0.55);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    }
+    .searchbar, footer { border-color: var(--glass-edge); }
+    .tab { background: rgba(255, 255, 255, 0.7); color: var(--violet); border-radius: 16px 16px 0 0; }
+    .tab .count { color: var(--muted); }
+    .tab.active { background-image: linear-gradient(160deg, rgba(255,255,255,0.18), rgba(30,20,90,0.28)); box-shadow: 0 4px 14px rgba(63, 52, 146, 0.25); }
+    .tab.active .count { color: rgba(255, 255, 255, 0.85); }
+
+    .banner {
+      color: var(--ink);
+      background: linear-gradient(90deg, #c9bdfb, #ddd5fd 55%, rgba(237, 233, 254, 0.6));
+      background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 38%, #ede9fe), #e4ddfd 55%, rgba(237, 233, 254, 0.6));
+    }
+    .searchbar input { background: rgba(255, 255, 255, 0.9); border-color: #ddd4fd; color: var(--ink); }
+    .searchbar button, footer button, .btn-undo { background: rgba(255, 255, 255, 0.8); color: var(--violet-deep); box-shadow: inset 0 0 0 1px #e3dcfb; }
+
+    .card, .candidate, .ini {
+      background: var(--card); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .card { border-radius: 18px; }
+    .candidate { border-radius: 16px; color: var(--ink); }
+    .order { border-left: 6px solid var(--accent); }
+    .order.done { border-left-color: var(--line); }
+    .who { color: var(--ink); }
+    .badge.good { background: var(--mint); }
+    .badge.quiet { background: rgba(237, 233, 254, 0.9); }
+    .bonus { background: var(--mint); color: var(--good); box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.18); }
+    .bonus.given { background: linear-gradient(90deg, #10b981, #0d9488); color: #fff; }
+    .other { background: rgba(255, 255, 255, 0.6); }
+    .btn-done { background-image: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0)); box-shadow: 0 3px 10px rgba(63, 52, 146, 0.18); }
+    .bulk { background: linear-gradient(180deg, #45407a, var(--night)); box-shadow: 0 6px 18px rgba(52, 48, 95, 0.30); }
+    .chip { background-image: linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0)); }
+    .back { background: rgba(255, 255, 255, 0.75); }
+    .ini { color: var(--violet-deep); }
+    .ini.active { background: var(--accent); background-image: linear-gradient(160deg, rgba(255,255,255,0.2), rgba(30,20,90,0.25)); color: #fff; }
+    .toast { background: rgba(39, 36, 90, 0.92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .toast button { background: rgba(255, 255, 255, 0.16); }
+    .toast.bad { background: var(--bad); }
   </style>
 </head>
 <body>
@@ -220,7 +301,7 @@
     // ---- 그리기 ---------------------------------------------------------------
     // 탭: 0번은 "전체 보기", 1번부터 판매자(설정 탭의 시트 순서). state.active 는 판매자 번호이고 ALL 이면 전체 보기다.
     var ALL = -1;
-    var ALL_COLOR = '#374151';
+    var ALL_COLOR = '#5b4bd6';  // 전체 보기 색 (테마의 보라)
 
     function ready() { return !!(state.data && state.data.sources.length); }
 
@@ -265,7 +346,7 @@
       var active = i === state.active;
       return el('button', {
         cls: 'tab' + (active ? ' active' : ''),
-        style: active ? { background: color, borderBottomColor: color } : { borderBottomColor: color },
+        style: active ? { backgroundColor: color, borderBottomColor: color } : { borderBottomColor: color },
         onClick: function () { switchTab(i); }
       }, [name, el('span', { cls: 'count', text: countText })]);
     }
@@ -313,7 +394,7 @@
         if (elsewhere.length) {
           box.appendChild(el('div', { cls: 'hint' }, [src.name + ' 손님 중에는 없어요.']));
           box.appendChild(el('button', {
-            cls: 'btn-done', style: { width: '100%', background: ALL_COLOR },
+            cls: 'btn-done', style: { width: '100%', backgroundColor: ALL_COLOR },
             text: '전체 보기에서 ' + elsewhere.length + '명 찾음 →',
             onClick: function () { switchTab(ALL); }
           }));
@@ -378,7 +459,7 @@
       return state.data.sources.map(function (s) {
         var n = (c.bySource[s.name] || []).length;
         if (!n) return null;
-        return el('span', { cls: 'chip', style: { background: s.color }, text: s.name + ' ' + n + '건' });
+        return el('span', { cls: 'chip', style: { backgroundColor: s.color }, text: s.name + ' ' + n + '건' });
       }).filter(Boolean);
     }
 
@@ -492,7 +573,7 @@
       var card = el('div', { cls: 'card order' + (x.done ? ' done' : ''), style: x.done ? null : { borderLeftColor: src.color } });
       card.appendChild(el('div', { cls: 'order-head' }, [
         el('span', {}, [
-          isAll() ? el('span', { cls: 'chip', style: { background: src.color }, text: src.name }) : null,
+          isAll() ? el('span', { cls: 'chip', style: { backgroundColor: src.color }, text: src.name }) : null,
           '주문 ' + o.orderNo
         ]),
         el('span', { text: String(o.time).slice(0, 16) })
@@ -515,7 +596,7 @@
       } else if (x.kind === 'pending') {
         btn = el('button', { cls: 'btn-pending', text: '그래도 이 구매 완료', onClick: function () { setDone(one, true); } });
       } else {
-        btn = el('button', { cls: 'btn-done', style: { background: src.color }, text: '이 구매만 완료', onClick: function () { setDone(one, true); } });
+        btn = el('button', { cls: 'btn-done', style: { backgroundColor: src.color }, text: '이 구매만 완료', onClick: function () { setDone(one, true); } });
       }
       foot.appendChild(btn);
       card.appendChild(foot);
