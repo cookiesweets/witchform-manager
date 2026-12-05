@@ -74,6 +74,12 @@
 
     .candidate { width: 100%; text-align: left; background: var(--card); margin-bottom: 8px; padding: 12px 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
     .candidate .sub { display: block; color: var(--muted); font-size: 15px; }
+    .cand-main { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+    .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .chip { display: inline-block; color: #fff; font-size: 13px; font-weight: 700; line-height: 1; padding: 4px 8px; border-radius: 999px; margin-right: 6px; }
+    .chips .chip { margin-right: 0; }
+    .seller-name { font-weight: 700; }
+    .back { width: 100%; margin-bottom: 12px; background: var(--card); color: var(--accent); font-weight: 700; text-align: left; border: 2px solid var(--accent); }
 
     footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--card); border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
     footer label { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--ink); min-height: 48px; }
@@ -86,6 +92,135 @@
     .toast button { background: #374151; color: #fff; min-height: 44px; }
     .toast.bad { background: var(--bad); }
     .toast[hidden] { display: none; }
+
+    .start { color: var(--muted); text-align: center; padding: 8px 12px 14px; line-height: 1.5; }
+    /* ㄱ~ㅎ 14개 + A 1개를 한 줄에. 폰처럼 아주 좁으면 두 줄. */
+    .initials { display: grid; grid-template-columns: repeat(15, 1fr); gap: 8px; margin-bottom: 14px; }
+    .ini { padding: 4px 0; background: var(--card); color: var(--ink); font-size: 24px; font-weight: 800; line-height: 1.1; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .ini small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+    .ini.active { background: var(--accent); color: #fff; }
+    .ini.active small { color: #fff; }
+    .ini:disabled { opacity: 0.35; cursor: default; }
+
+    /* 태블릿을 세로로 세웠을 때나 폭이 좁은 화면: 글자와 여백을 줄여 목록이 더 많이 보이게 한다. */
+    @media (orientation: portrait), (max-width: 760px) {
+      body { font-size: 16px; }
+      button { min-height: 44px; padding: 0 14px; border-radius: 10px; }
+      .tabs { gap: 6px; padding: 6px 8px 0; }
+      .tab { font-size: 17px; min-height: 46px; border-bottom-width: 3px; }
+      .tab .count { font-size: 12px; }
+      .banner { padding: 5px 12px; font-size: 16px; }
+      .searchbar { padding: 8px; }
+      .searchbar input { font-size: 18px; padding: 8px 12px; min-height: 46px; }
+      main { padding: 8px; padding-bottom: 84px; }
+      .card { padding: 12px; margin-bottom: 8px; border-radius: 12px; }
+      .hint { padding: 20px 12px; }
+      .who { font-size: 21px; }
+      .nick, .note, .order-head { font-size: 14px; }
+      .amounts { margin-top: 6px; }
+      .total-row { font-size: 18px; }
+      .items { margin: 6px 0; }
+      .items li { padding: 2px 0; font-size: 17px; }
+      .price { font-size: 17px; }
+      .bulk { margin-top: 16px; min-height: 52px; font-size: 17px; }
+      .candidate { padding: 8px 14px; margin-bottom: 6px; }
+      .candidate .sub { font-size: 14px; }
+      .back { margin-bottom: 8px; }
+      .initials { gap: 4px; margin-bottom: 10px; }
+      .ini { padding: 4px 0; }
+      .ini { font-size: 20px; }
+      .ini small { font-size: 12px; }
+      footer { gap: 8px; padding: 4px 10px; font-size: 13px; }
+      footer label { font-size: 15px; min-height: 40px; }
+      footer input[type=checkbox] { width: 22px; height: 22px; }
+      footer button { min-height: 40px; }
+      .toast { bottom: 60px; padding: 8px 12px; }
+      .toast button { min-height: 40px; }
+    }
+    @media (max-width: 600px) {
+      .initials { grid-template-columns: repeat(8, 1fr); }
+    }
+
+    /* ---- 그라데이션 테마 (색과 장식만. 크기·배치는 위 규칙을 따른다) ------------------------------
+       연보라~하늘색 배경, 은은한 구름과 반짝임, 반투명 흰 카드. 판매자 색(설정 탭의 색)은 그대로 쓴다. */
+    :root {
+      --ink: #27245a;
+      --muted: #7a76a3;
+      --line: #e3dcfb;
+      --bg: rgba(237, 233, 254, 0.75);
+      --card: rgba(255, 255, 255, 0.72);
+      --glass-edge: rgba(255, 255, 255, 0.85);
+      --glass-shadow: 0 6px 20px rgba(91, 75, 214, 0.10);
+      --violet: #5b4bd6;
+      --violet-deep: #3f3492;
+      --night: #34305f;
+      --good: #047857;
+      --good-bg: #d6f7ea;
+      --mint: linear-gradient(90deg, #d8f8ec, #cdf3f1);
+    }
+    html { min-height: 100%; background: linear-gradient(165deg, #efe8ff 0%, #e6e4ff 35%, #dfe9ff 70%, #dcefff 100%) fixed; }
+    body { background: transparent; position: relative; min-height: 100vh; }
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(ellipse 38% 9% at 18% 12%, rgba(255,255,255,0.9), transparent 70%),
+        radial-gradient(ellipse 30% 7% at 30% 15%, rgba(255,255,255,0.6), transparent 70%),
+        radial-gradient(ellipse 42% 10% at 82% 48%, rgba(255,255,255,0.75), transparent 70%),
+        radial-gradient(ellipse 34% 8% at 20% 86%, rgba(255,255,255,0.8), transparent 70%),
+        radial-gradient(circle at 88% 9%, rgba(255,255,255,0.95) 0 2px, transparent 3px),
+        radial-gradient(circle at 93% 30%, rgba(255,255,255,0.9) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 6% 40%, rgba(255,255,255,0.9) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 70% 78%, rgba(255,255,255,0.9) 0 2px, transparent 3px),
+        radial-gradient(circle at 40% 62%, rgba(255,255,255,0.8) 0 1px, transparent 2px);
+    }
+
+    /* 반짝임: 별 모양 글자 하나를 그림자로 여러 자리에 찍는다. */
+    body::after {
+      content: "\2726"; position: fixed; top: 22%; right: 4%; z-index: -1; pointer-events: none;
+      font-size: 22px; line-height: 1; color: rgba(255, 255, 255, 0.95);
+      text-shadow: 0 0 8px rgba(255,255,255,0.9), -46vw 30vh 0 rgba(255,255,255,0.8), -88vw 8vh 0 rgba(255,255,255,0.7), -20vw 58vh 0 rgba(255,255,255,0.85), -70vw 66vh 0 rgba(255,255,255,0.75);
+    }
+    .tabs, .searchbar, footer {
+      background: rgba(255, 255, 255, 0.55);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    }
+    .searchbar, footer { border-color: var(--glass-edge); }
+    .tab { background: rgba(255, 255, 255, 0.7); color: var(--violet); border-radius: 16px 16px 0 0; }
+    .tab .count { color: var(--muted); }
+    .tab.active { background-image: linear-gradient(160deg, rgba(255,255,255,0.18), rgba(30,20,90,0.28)); box-shadow: 0 4px 14px rgba(63, 52, 146, 0.25); }
+    .tab.active .count { color: rgba(255, 255, 255, 0.85); }
+
+    .banner {
+      color: var(--ink);
+      background: linear-gradient(90deg, #c9bdfb, #ddd5fd 55%, rgba(237, 233, 254, 0.6));
+      background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 38%, #ede9fe), #e4ddfd 55%, rgba(237, 233, 254, 0.6));
+    }
+    .searchbar input { background: rgba(255, 255, 255, 0.9); border-color: #ddd4fd; color: var(--ink); }
+    .searchbar button, footer button, .btn-undo { background: rgba(255, 255, 255, 0.8); color: var(--violet-deep); box-shadow: inset 0 0 0 1px #e3dcfb; }
+
+    .card, .candidate, .ini {
+      background: var(--card); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .card { border-radius: 18px; }
+    .candidate { border-radius: 16px; color: var(--ink); }
+    .order { border-left: 6px solid var(--accent); }
+    .order.done { border-left-color: var(--line); }
+    .who { color: var(--ink); }
+    .badge.good { background: var(--mint); }
+    .badge.quiet { background: rgba(237, 233, 254, 0.9); }
+    .bonus { background: var(--mint); color: var(--good); box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.18); }
+    .bonus.given { background: linear-gradient(90deg, #10b981, #0d9488); color: #fff; }
+    .other { background: rgba(255, 255, 255, 0.6); }
+    .btn-done { background-image: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0)); box-shadow: 0 3px 10px rgba(63, 52, 146, 0.18); }
+    .bulk { background: linear-gradient(180deg, #45407a, var(--night)); box-shadow: 0 6px 18px rgba(52, 48, 95, 0.30); }
+    .chip { background-image: linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0)); }
+    .back { background: rgba(255, 255, 255, 0.75); }
+    .ini { color: var(--violet-deep); }
+    .ini.active { background: var(--accent); background-image: linear-gradient(160deg, rgba(255,255,255,0.2), rgba(30,20,90,0.25)); color: #fff; }
+    .toast { background: rgba(39, 36, 90, 0.92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .toast button { background: rgba(255, 255, 255, 0.16); }
+    .toast.bad { background: var(--bad); }
   </style>
 </head>
 <body>
@@ -108,7 +243,7 @@
   <?!= include('logic'); ?>
   <script>
   (function () {
-    var state = { data: null, customers: [], active: 0, query: '', selectedKey: null, showDone: false, loading: false };
+    var state = { data: null, customers: [], active: -1, query: '', selectedKey: null, initial: null, listScroll: 0, showDone: false, loading: false };
     var $ = function (id) { return document.getElementById(id); };
 
     // ---- 서버 호출 ---------------------------------------------------------
@@ -145,7 +280,7 @@
       call('getData').then(function (data) {
         state.data = data;
         state.customers = Logic.groupCustomers(data.sources);
-        if (state.active >= data.sources.length) state.active = 0;
+        if (state.active >= data.sources.length) state.active = -1;  // -1: 전체 보기
         state.loading = false;
         $('loadedAt').textContent = '불러온 시각 ' + String(data.loadedAt).slice(11, 16);
         render();
@@ -164,6 +299,10 @@
     }
 
     // ---- 그리기 ---------------------------------------------------------------
+    // 탭: 0번은 "전체 보기", 1번부터 판매자(설정 탭의 시트 순서). state.active 는 판매자 번호이고 ALL 이면 전체 보기다.
+    var ALL = -1;
+    var ALL_COLOR = '#5b4bd6';  // 전체 보기 색 (테마의 보라)
+
     function ready() { return !!(state.data && state.data.sources.length); }
 
     function render() {
@@ -178,24 +317,38 @@
       renderResult();
     }
 
-    function activeSource() { return state.data.sources[state.active]; }
+    function isAll() { return state.active === ALL; }
+    function activeSource() { return isAll() ? null : state.data.sources[state.active]; }
+    function activeColor() { return isAll() ? ALL_COLOR : activeSource().color; }
+
+    /** 지금 탭에서 보이는 손님: 전체 보기면 모두, 판매자 탭이면 그 판매자에게 주문한 손님만. */
+    function visibleCustomers() {
+      return isAll() ? state.customers : Logic.customersOf(state.customers, activeSource().name);
+    }
 
     function renderTabs() {
       var tabs = $('tabs');
       clear(tabs);
-      state.data.sources.forEach(function (src, i) {
+      var total = 0, open = 0, failed = 0;
+      var sellerTabs = state.data.sources.map(function (src, i) {
         var stats = Logic.sourceStats(src, state.data.completions);
-        var active = i === state.active;
-        var btn = el('button', {
-          cls: 'tab' + (active ? ' active' : ''),
-          style: active ? { background: src.color, borderBottomColor: src.color } : { borderBottomColor: src.color },
-          onClick: function () { switchTab(i); }
-        }, [src.name, el('span', { cls: 'count', text: src.error ? '불러오기 실패' : '미수령 ' + stats.open + ' / ' + stats.total + '건' })]);
-        tabs.appendChild(btn);
+        total += stats.total; open += stats.open;
+        if (src.error) failed++;
+        return makeTab(i, src.name, src.color, src.error ? '불러오기 실패' : '미수령 ' + stats.open + ' / ' + stats.total + '건');
       });
-      var src = activeSource();
-      document.documentElement.style.setProperty('--accent', src.color);
-      $('banner').textContent = src.name + ' 시트';
+      tabs.appendChild(makeTab(ALL, '전체 보기', ALL_COLOR, '미수령 ' + open + ' / ' + total + '건' + (failed ? ' · 실패 ' + failed : '')));
+      sellerTabs.forEach(function (t) { tabs.appendChild(t); });
+      document.documentElement.style.setProperty('--accent', activeColor());
+      $('banner').textContent = isAll() ? '전체 보기 · 판매자 ' + state.data.sources.length + '명' : activeSource().name + ' 시트';
+    }
+
+    function makeTab(i, name, color, countText) {
+      var active = i === state.active;
+      return el('button', {
+        cls: 'tab' + (active ? ' active' : ''),
+        style: active ? { backgroundColor: color, borderBottomColor: color } : { borderBottomColor: color },
+        onClick: function () { switchTab(i); }
+      }, [name, el('span', { cls: 'count', text: countText })]);
     }
 
     function switchTab(i) {
@@ -208,25 +361,45 @@
       var box = $('result');
       clear(box);
       var src = activeSource();
-      if (src.error) {
+      if (src && src.error) {
         box.appendChild(el('div', { cls: 'card error' }, [src.name + ' 시트를 읽지 못했어요. ' + src.error]));
         return;
       }
-      if (!state.query.trim()) {
-        var stats = Logic.sourceStats(src, state.data.completions);
-        box.appendChild(el('div', { cls: 'hint' }, [
-          '손님 이름과 전화번호 뒤 4자리를 입력하세요.', el('br'),
-          '이 시트: 주문 ' + stats.total + '건 · 미수령 ' + stats.open + '건'
-        ]));
-        return;
+      if (isAll()) {
+        state.data.sources.forEach(function (s) {
+          if (s.error) box.appendChild(el('div', { cls: 'card error' }, [s.name + ' 시트를 읽지 못했어요. 이 판매자 주문은 빠져 있어요.']));
+        });
       }
-      var matches = Logic.search(state.customers, state.query);
+      if (!state.query.trim()) { renderStart(box); return; }
+      var matches = Logic.search(visibleCustomers(), state.query);
       var chosen = null;
       if (state.selectedKey) chosen = matches.filter(function (c) { return c.key === state.selectedKey; })[0] || null;
       if (!chosen && matches.length === 1) chosen = matches[0];
 
-      if (chosen) { renderCustomer(box, chosen); return; }
+      if (chosen) {
+        // 여러 명 중에서 고른 경우에만 목록으로 돌아가는 버튼을 단다 (검색어는 그대로 둔다).
+        if (matches.length > 1) {
+          box.appendChild(el('button', {
+            cls: 'back',
+            text: '← 손님 목록으로 돌아가기 (' + matches.length + '명)',
+            onClick: backToList
+          }));
+        }
+        renderCustomer(box, chosen);
+        return;
+      }
+
       if (!matches.length) {
+        var elsewhere = isAll() ? [] : Logic.search(state.customers, state.query);
+        if (elsewhere.length) {
+          box.appendChild(el('div', { cls: 'hint' }, [src.name + ' 손님 중에는 없어요.']));
+          box.appendChild(el('button', {
+            cls: 'btn-done', style: { width: '100%', backgroundColor: ALL_COLOR },
+            text: '전체 보기에서 ' + elsewhere.length + '명 찾음 →',
+            onClick: function () { switchTab(ALL); }
+          }));
+          return;
+        }
         box.appendChild(el('div', { cls: 'hint' }, [
           '찾는 손님이 없어요.', el('br'),
           '이름만, 또는 뒤 4자리만 입력해서 다시 찾아보세요.'
@@ -234,25 +407,92 @@
         return;
       }
       box.appendChild(el('div', { cls: 'note', text: '손님 ' + matches.length + '명이 검색됐어요. 맞는 손님을 고르세요.' }));
-      matches.slice(0, 30).forEach(function (c) {
-        var parts = state.data.sources.map(function (s) {
-          var n = (c.bySource[s.name] || []).length;
-          return n ? s.name + ' ' + n + '건' : null;
-        }).filter(Boolean);
+      renderCandidates(box, matches.slice(0, 30));
+    }
+
+    // 검색어가 비었을 때: 이름 첫 글자(ㄱ~ㅎ, 한글이 아니면 A) 버튼으로 손님을 나열한다.
+    function renderStart(box) {
+      var customers = visibleCustomers();
+      var list = state.initial ? Logic.byInitial(customers, state.initial) : [];
+      var chosen = state.selectedKey ? list.filter(function (c) { return c.key === state.selectedKey; })[0] : null;
+      if (chosen) {
+        box.appendChild(el('button', {
+          cls: 'back',
+          text: '← ' + state.initial + ' 손님 목록으로 돌아가기 (' + list.length + '명)',
+          onClick: backToList
+        }));
+        renderCustomer(box, chosen);
+        return;
+      }
+      var total = 0, open = 0;
+      (isAll() ? state.data.sources : [activeSource()]).forEach(function (s) {
+        var st = Logic.sourceStats(s, state.data.completions);
+        total += st.total; open += st.open;
+      });
+      box.appendChild(el('div', { cls: 'start' }, [
+        '이름과 전화번호 뒤 4자리를 입력하거나, 이름 첫 글자를 누르세요.', el('br'),
+        (isAll() ? '전체' : '이 판매자') + ': 손님 ' + customers.length + '명 · 주문 ' + total + '건 · 미수령 ' + open + '건'
+      ]));
+      var counts = Logic.initialCounts(customers);
+      var grid = el('div', { cls: 'initials' });
+      Logic.INITIALS.concat([Logic.OTHER_INITIAL]).forEach(function (k) {
+        var btn = el('button', {
+          cls: 'ini' + (state.initial === k ? ' active' : ''),
+          onClick: function () {
+            state.initial = state.initial === k ? null : k;
+            state.selectedKey = null;
+            renderResult();
+          }
+        }, [k, el('small', { text: counts[k] + '명' })]);
+        btn.disabled = !counts[k];
+        btn.setAttribute('aria-label', (k === Logic.OTHER_INITIAL ? '한글이 아닌 이름' : k) + ' ' + counts[k] + '명');
+        grid.appendChild(btn);
+      });
+      box.appendChild(grid);
+      if (!state.initial) return;
+      box.appendChild(el('div', { cls: 'note', text: (state.initial === Logic.OTHER_INITIAL ? '첫 글자가 한글이 아닌' : '첫 글자 ' + state.initial + ' :') + ' 손님 ' + list.length + '명' }));
+      renderCandidates(box, list);
+    }
+
+    /** 판매자 색 칩: 이 손님이 어느 판매자에게 몇 건 주문했는지. */
+    function sellerChips(c) {
+      return state.data.sources.map(function (s) {
+        var n = (c.bySource[s.name] || []).length;
+        if (!n) return null;
+        return el('span', { cls: 'chip', style: { backgroundColor: s.color }, text: s.name + ' ' + n + '건' });
+      }).filter(Boolean);
+    }
+
+    function renderCandidates(box, list) {
+      list.forEach(function (c) {
         box.appendChild(el('button', {
           cls: 'candidate',
-          onClick: function () { state.selectedKey = c.key; renderResult(); }
+          onClick: function () {
+            state.listScroll = window.pageYOffset || 0;
+            state.selectedKey = c.key;
+            renderResult();
+            window.scrollTo(0, 0);
+          }
         }, [
-          el('b', { text: c.name + ' · ' + (c.last4 || '번호 없음') }),
-          el('span', { cls: 'sub', text: parts.join(' · ') + (c.nickname ? ' · 닉네임 ' + c.nickname : '') })
+          el('span', { cls: 'cand-main' }, [
+            el('b', { text: c.name + ' · ' + (c.last4 || '번호 없음') }),
+            el('span', { cls: 'chips' }, sellerChips(c))
+          ]),
+          c.nickname ? el('span', { cls: 'sub', text: '닉네임 ' + c.nickname }) : null
         ]));
       });
+    }
+
+    // 손님을 잘못 골랐을 때: 같은 검색어의 후보 목록으로, 보던 위치 그대로 돌아간다.
+    function backToList() {
+      state.selectedKey = null;
+      renderResult();
+      window.scrollTo(0, state.listScroll || 0);
     }
 
     function renderCustomer(box, c) {
       var d = state.data;
       var sum = Logic.summarize(c, d.sources, d.completions, d.bonuses, d.threshold);
-      var mine = sum.sources[state.active];
 
       // 손님 요약
       var card = el('div', { cls: 'card' });
@@ -260,7 +500,8 @@
       if (c.nickname) card.appendChild(el('div', { cls: 'nick', text: '닉네임 ' + c.nickname }));
       card.appendChild(el('div', { cls: 'amounts' }, sum.sources.reduce(function (acc, s, i) {
         if (i) acc.push(' · ');
-        acc.push(s.name + ' ');
+        acc.push(el('span', { cls: 'seller-name', style: { color: s.color }, text: s.name }));
+        acc.push(' ');
         acc.push(el('b', { text: Logic.formatWon(s.validTotal) }));
         return acc;
       }, [])));
@@ -277,49 +518,64 @@
           onClick: function () { setBonus(c, !sum.bonusGiven); }
         }));
       }
-      sum.sources.forEach(function (s, i) {
-        if (i === state.active || !s.orders.length) return;
-        var open = s.openValid + s.openPending;
-        card.appendChild(el('button', {
-          cls: 'other',
-          style: { borderLeft: '6px solid ' + s.color },
-          text: s.name + ' 시트에도 ' + s.orders.length + '건 · 미수령 ' + open + '건  →',
-          onClick: function () { switchTab(i); }
-        }));
-      });
+      if (!isAll()) {
+        sum.sources.forEach(function (s, i) {
+          if (i === state.active || !s.orders.length) return;
+          var open = s.openValid + s.openPending;
+          card.appendChild(el('button', {
+            cls: 'other',
+            style: { borderLeft: '6px solid ' + s.color },
+            text: s.name + ' 시트에도 ' + s.orders.length + '건 · 미수령 ' + open + '건  →',
+            onClick: function () { switchTab(i); }
+          }));
+        });
+      }
       if (sum.cancelledCount) card.appendChild(el('div', { cls: 'note', text: '취소된 주문 ' + sum.cancelledCount + '건은 목록과 합계에서 뺐어요.' }));
       box.appendChild(card);
 
-      // 이 시트의 주문 목록
-      if (!mine.orders.length) {
-        box.appendChild(el('div', { cls: 'hint', text: mine.name + ' 시트에는 이 손님 주문이 없어요.' }));
+      // 주문 목록: 판매자 탭이면 그 판매자 것만, 전체 보기면 판매자 순서대로 모두 (판매자 색으로 구분).
+      var shown = isAll() ? sum.sources : [sum.sources[state.active]];
+      var label = isAll() ? '전체' : shown[0].name;
+      var any = shown.some(function (s) { return s.orders.length; });
+      if (!any) {
+        box.appendChild(el('div', { cls: 'hint', text: label + ' 시트에는 이 손님 주문이 없어요.' }));
         return;
       }
-      var hiddenDone = 0;
-      mine.orders.forEach(function (x) {
-        if (x.done && !state.showDone) { hiddenDone++; return; }
-        box.appendChild(renderOrder(mine, x));
+      var hiddenDone = 0, openValid = 0, openPending = 0;
+      var groups = [];
+      shown.forEach(function (s) {
+        s.orders.forEach(function (x) {
+          if (x.done && !state.showDone) { hiddenDone++; return; }
+          box.appendChild(renderOrder(s, x));
+        });
+        openValid += s.openValid;
+        openPending += s.openPending;
+        var nos = s.orders.filter(function (x) { return !x.done && x.kind === 'valid'; }).map(function (x) { return x.order.orderNo; });
+        if (nos.length) groups.push({ name: s.name, nos: nos });
       });
-      if (!mine.openValid && !mine.openPending) {
-        box.appendChild(el('div', { cls: 'alldone', text: '✓ ' + mine.name + ' 시트 주문은 모두 수령 완료했어요.' }));
+      if (!openValid && !openPending) {
+        box.appendChild(el('div', { cls: 'alldone', text: '✓ ' + label + ' 주문은 모두 수령 완료했어요.' }));
       }
       if (hiddenDone) box.appendChild(el('div', { cls: 'note', text: '수령 완료 ' + hiddenDone + '건은 숨겼어요. 아래 "완료 보기"를 켜면 보여요.' }));
-      if (mine.openPending) box.appendChild(el('div', { cls: 'note', text: '입금 미확인 주문 ' + mine.openPending + '건은 일괄 완료에서 빠져요.' }));
-      if (mine.openValid) {
-        var ids = mine.orders.filter(function (x) { return !x.done && x.kind === 'valid'; }).map(function (x) { return x.order.orderNo; });
+      if (openPending) box.appendChild(el('div', { cls: 'note', text: '입금 미확인 주문 ' + openPending + '건은 일괄 완료에서 빠져요.' }));
+      if (groups.length) {
+        var n = groups.reduce(function (a, g) { return a + g.nos.length; }, 0);
         box.appendChild(el('button', {
           cls: 'bulk',
-          text: mine.name + ' · 이 사람 모두 완료 (' + ids.length + '건)',
-          onClick: function () { setDone(mine.name, ids, true); }
+          text: label + ' · 이 사람 모두 완료 (' + n + '건)',
+          onClick: function () { setDone(groups, true); }
         }));
       }
     }
 
     function renderOrder(src, x) {
       var o = x.order;
-      var card = el('div', { cls: 'card order' + (x.done ? ' done' : '') });
+      var card = el('div', { cls: 'card order' + (x.done ? ' done' : ''), style: x.done ? null : { borderLeftColor: src.color } });
       card.appendChild(el('div', { cls: 'order-head' }, [
-        el('span', { text: '주문 ' + o.orderNo }),
+        el('span', {}, [
+          isAll() ? el('span', { cls: 'chip', style: { backgroundColor: src.color }, text: src.name }) : null,
+          '주문 ' + o.orderNo
+        ]),
         el('span', { text: String(o.time).slice(0, 16) })
       ]));
       var list = el('ul', { cls: 'items' });
@@ -333,13 +589,14 @@
         x.kind === 'pending' ? el('span', { cls: 'badge warn', text: '입금 미확인 · ' + (o.status || '상태 없음') }) : null,
         x.done ? el('span', { cls: 'badge good', text: '수령 완료' }) : null
       ]);
+      var one = [{ name: src.name, nos: [o.orderNo] }];
       var btn;
       if (x.done) {
-        btn = el('button', { cls: 'btn-undo', text: '완료 취소', onClick: function () { setDone(src.name, [o.orderNo], false); } });
+        btn = el('button', { cls: 'btn-undo', text: '완료 취소', onClick: function () { setDone(one, false); } });
       } else if (x.kind === 'pending') {
-        btn = el('button', { cls: 'btn-pending', text: '그래도 이 구매 완료', onClick: function () { setDone(src.name, [o.orderNo], true); } });
+        btn = el('button', { cls: 'btn-pending', text: '그래도 이 구매 완료', onClick: function () { setDone(one, true); } });
       } else {
-        btn = el('button', { cls: 'btn-done', text: '이 구매만 완료', onClick: function () { setDone(src.name, [o.orderNo], true); } });
+        btn = el('button', { cls: 'btn-done', style: { backgroundColor: src.color }, text: '이 구매만 완료', onClick: function () { setDone(one, true); } });
       }
       foot.appendChild(btn);
       card.appendChild(foot);
@@ -347,21 +604,26 @@
     }
 
     // ---- 기록 (화면에 먼저 반영하고, 저장은 뒤에서) -----------------------------
-    function setDone(sourceName, orderNos, done) {
+    // groups: [{ name: 판매자(시트) 이름, nos: [주문번호…] }]. 전체 보기의 일괄 완료는 판매자 여러 명에 걸친다.
+    function setDone(groups, done) {
       var comp = state.data.completions;
       var before = {};
-      orderNos.forEach(function (no) {
-        var k = Logic.completionKey(sourceName, no);
-        before[k] = !!comp[k];
-        if (done) comp[k] = true; else delete comp[k];
+      var count = 0;
+      groups.forEach(function (g) {
+        g.nos.forEach(function (no) {
+          var k = Logic.completionKey(g.name, no);
+          before[k] = !!comp[k];
+          if (done) comp[k] = true; else delete comp[k];
+          count++;
+        });
       });
       render();
-      call('setCompletion', sourceName, orderNos, done).then(function () {
-        toast((done ? '수령 완료 ' : '완료 취소 ') + orderNos.length + '건', '되돌리기', function () { setDone(sourceName, orderNos, !done); });
+      Promise.all(groups.map(function (g) { return call('setCompletion', g.name, g.nos, done); })).then(function () {
+        toast((done ? '수령 완료 ' : '완료 취소 ') + count + '건', '되돌리기', function () { setDone(groups, !done); });
       }).catch(function (err) {
         Object.keys(before).forEach(function (k) { if (before[k]) comp[k] = true; else delete comp[k]; });
         render();
-        toast('저장하지 못했어요. ' + errText(err), '다시 시도', function () { setDone(sourceName, orderNos, done); }, true);
+        toast('저장하지 못했어요. ' + errText(err), '다시 시도', function () { setDone(groups, done); }, true);
       });
     }
 
@@ -395,6 +657,7 @@
     $('q').addEventListener('input', function (e) {
       state.query = e.target.value;
       state.selectedKey = null;
+      state.initial = null;
       if (ready()) renderResult();
     });
     $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.target.blur(); });
@@ -402,6 +665,7 @@
       $('q').value = '';
       state.query = '';
       state.selectedKey = null;
+      state.initial = null;
       if (ready()) renderResult();
       $('q').focus();
     });

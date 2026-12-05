@@ -162,6 +162,36 @@ test('정확히 같은 이름이 있으면 부분 일치는 뺀다', () => {
   assert.deepEqual(plain(Logic.search(customers, '서').map(c => c.name).sort()), ['서가', '서가람']);
 });
 
+// ---- 첫 글자 버튼 (검색어가 비었을 때) ------------------------------------------------
+
+test('첫 글자 버튼: 첫소리, 쌍자음은 예사소리 버튼, 한글이 아니면 A', () => {
+  const cases = { '가람': 'ㄱ', '꼬마': 'ㄱ', '나래': 'ㄴ', '또치': 'ㄷ', '빵빵': 'ㅂ', '쌀': 'ㅅ', '짱구': 'ㅈ',
+    '힣': 'ㅎ', '윤나래': 'ㅇ', ' 박지원': 'ㅂ', 'ㅎㅎ': 'ㅎ', 'ㄲ': 'ㄱ', 'XYZ': 'A', 'abc': 'A', '7번': 'A', '': 'A', '\u1100\u1161': 'ㄱ' };
+  Object.keys(cases).forEach(name => assert.equal(Logic.initialOf(name), cases[name], name));
+});
+
+test('첫 글자 버튼으로 손님을 고르고 버튼마다 수를 센다', () => {
+  const customers = Logic.groupCustomers(sources());
+  assert.deepEqual(plain(Logic.byInitial(customers, 'ㅂ').map(c => c.name + c.last4)), ['박지원6254', '박지원1234', '보우하4949']);
+  assert.deepEqual(plain(Logic.byInitial(customers, 'A').map(c => c.name)), ['XYZ']);
+  const counts = plain(Logic.initialCounts(customers));
+  assert.equal(Object.keys(counts).join(''), 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎA');
+  assert.equal(counts['ㄱ'], 2);
+  assert.equal(counts['ㄷ'], 2);
+  assert.equal(counts['ㄴ'], 0);
+  assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), customers.length);
+});
+
+test('판매자 탭에는 그 판매자에게 주문한 손님만', () => {
+  const customers = Logic.groupCustomers(sources());
+  const names = src => plain(Logic.customersOf(customers, src).map(c => c.name + c.last4));
+  assert.deepEqual(names('서가람'), ['XYZ4321', '금수강2222', '김철수2222', '대한민2345', '동해물3333', '보우하4949']);
+  assert.deepEqual(names('윤나래'), ['김철수2222', '박지원6254', '박지원1234', '보우하4949']);
+  const union = new Set([...names('서가람'), ...names('윤나래')]);
+  assert.equal(union.size, customers.length);
+  assert.deepEqual(names('없는 판매자'), []);
+});
+
 // ---- 화면 로직: 합계와 특전 --------------------------------------------------------
 
 function find(customers, q) {
