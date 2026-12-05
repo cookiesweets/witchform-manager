@@ -119,6 +119,11 @@ var Logic = (function () {
     return counts;
   }
 
+  /** 이 판매자(시트)에게 취소되지 않은 주문이 있는 손님만. */
+  function customersOf(customers, sourceName) {
+    return (customers || []).filter(function (c) { return (c.bySource[sourceName] || []).length > 0; });
+  }
+
   /** 손님 한 명의 시트별 주문·금액과 부스 합계, 특전 여부. */
   function summarize(customer, sources, completions, bonuses, threshold) {
     completions = completions || {};
@@ -188,6 +193,7 @@ var Logic = (function () {
     initialOf: initialOf,
     byInitial: byInitial,
     initialCounts: initialCounts,
+    customersOf: customersOf,
     summarize: summarize,
     sourceStats: sourceStats,
     formatWon: formatWon

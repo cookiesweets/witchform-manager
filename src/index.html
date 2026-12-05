@@ -74,6 +74,11 @@
 
     .candidate { width: 100%; text-align: left; background: var(--card); margin-bottom: 8px; padding: 12px 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
     .candidate .sub { display: block; color: var(--muted); font-size: 15px; }
+    .cand-main { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+    .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .chip { display: inline-block; color: #fff; font-size: 13px; font-weight: 700; line-height: 1; padding: 4px 8px; border-radius: 999px; margin-right: 6px; }
+    .chips .chip { margin-right: 0; }
+    .seller-name { font-weight: 700; }
     .back { width: 100%; margin-bottom: 12px; background: var(--card); color: var(--accent); font-weight: 700; text-align: left; border: 2px solid var(--accent); }
 
     footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--card); border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
@@ -157,7 +162,7 @@
   <?!= include('logic'); ?>
   <script>
   (function () {
-    var state = { data: null, customers: [], active: 0, query: '', selectedKey: null, initial: null, listScroll: 0, showDone: false, loading: false };
+    var state = { data: null, customers: [], active: -1, query: '', selectedKey: null, initial: null, listScroll: 0, showDone: false, loading: false };
     var $ = function (id) { return document.getElementById(id); };
 
     // ---- 서버 호출 ---------------------------------------------------------
@@ -194,7 +199,7 @@
       call('getData').then(function (data) {
         state.data = data;
         state.customers = Logic.groupCustomers(data.sources);
-        if (state.active >= data.sources.length) state.active = 0;
+        if (state.active >= data.sources.length) state.active = -1;  // -1: 전체 보기
         state.loading = false;
         $('loadedAt').textContent = '불러온 시각 ' + String(data.loadedAt).slice(11, 16);
         render();
@@ -213,6 +218,10 @@
     }
 
     // ---- 그리기 ---------------------------------------------------------------
+    // 탭: 0번은 "전체 보기", 1번부터 판매자(설정 탭의 시트 순서). state.active 는 판매자 번호이고 ALL 이면 전체 보기다.
+    var ALL = -1;
+    var ALL_COLOR = '#374151';
+
     function ready() { return !!(state.data && state.data.sources.length); }
 
     function render() {
@@ -227,24 +236,38 @@
       renderResult();
     }
 
-    function activeSource() { return state.data.sources[state.active]; }
+    function isAll() { return state.active === ALL; }
+    function activeSource() { return isAll() ? null : state.data.sources[state.active]; }
+    function activeColor() { return isAll() ? ALL_COLOR : activeSource().color; }
+
+    /** 지금 탭에서 보이는 손님: 전체 보기면 모두, 판매자 탭이면 그 판매자에게 주문한 손님만. */
+    function visibleCustomers() {
+      return isAll() ? state.customers : Logic.customersOf(state.customers, activeSource().name);
+    }
 
     function renderTabs() {
       var tabs = $('tabs');
       clear(tabs);
-      state.data.sources.forEach(function (src, i) {
+      var total = 0, open = 0, failed = 0;
+      var sellerTabs = state.data.sources.map(function (src, i) {
         var stats = Logic.sourceStats(src, state.data.completions);
-        var active = i === state.active;
-        var btn = el('button', {
-          cls: 'tab' + (active ? ' active' : ''),
-          style: active ? { background: src.color, borderBottomColor: src.color } : { borderBottomColor: src.color },
-          onClick: function () { switchTab(i); }
-        }, [src.name, el('span', { cls: 'count', text: src.error ? '불러오기 실패' : '미수령 ' + stats.open + ' / ' + stats.total + '건' })]);
-        tabs.appendChild(btn);
+        total += stats.total; open += stats.open;
+        if (src.error) failed++;
+        return makeTab(i, src.name, src.color, src.error ? '불러오기 실패' : '미수령 ' + stats.open + ' / ' + stats.total + '건');
       });
-      var src = activeSource();
-      document.documentElement.style.setProperty('--accent', src.color);
-      $('banner').textContent = src.name + ' 시트';
+      tabs.appendChild(makeTab(ALL, '전체 보기', ALL_COLOR, '미수령 ' + open + ' / ' + total + '건' + (failed ? ' · 실패 ' + failed : '')));
+      sellerTabs.forEach(function (t) { tabs.appendChild(t); });
+      document.documentElement.style.setProperty('--accent', activeColor());
+      $('banner').textContent = isAll() ? '전체 보기 · 판매자 ' + state.data.sources.length + '명' : activeSource().name + ' 시트';
+    }
+
+    function makeTab(i, name, color, countText) {
+      var active = i === state.active;
+      return el('button', {
+        cls: 'tab' + (active ? ' active' : ''),
+        style: active ? { background: color, borderBottomColor: color } : { borderBottomColor: color },
+        onClick: function () { switchTab(i); }
+      }, [name, el('span', { cls: 'count', text: countText })]);
     }
 
     function switchTab(i) {
@@ -257,12 +280,17 @@
       var box = $('result');
       clear(box);
       var src = activeSource();
-      if (src.error) {
+      if (src && src.error) {
         box.appendChild(el('div', { cls: 'card error' }, [src.name + ' 시트를 읽지 못했어요. ' + src.error]));
         return;
       }
-      if (!state.query.trim()) { renderStart(box, src); return; }
-      var matches = Logic.search(state.customers, state.query);
+      if (isAll()) {
+        state.data.sources.forEach(function (s) {
+          if (s.error) box.appendChild(el('div', { cls: 'card error' }, [s.name + ' 시트를 읽지 못했어요. 이 판매자 주문은 빠져 있어요.']));
+        });
+      }
+      if (!state.query.trim()) { renderStart(box); return; }
+      var matches = Logic.search(visibleCustomers(), state.query);
       var chosen = null;
       if (state.selectedKey) chosen = matches.filter(function (c) { return c.key === state.selectedKey; })[0] || null;
       if (!chosen && matches.length === 1) chosen = matches[0];
@@ -281,6 +309,16 @@
       }
 
       if (!matches.length) {
+        var elsewhere = isAll() ? [] : Logic.search(state.customers, state.query);
+        if (elsewhere.length) {
+          box.appendChild(el('div', { cls: 'hint' }, [src.name + ' 손님 중에는 없어요.']));
+          box.appendChild(el('button', {
+            cls: 'btn-done', style: { width: '100%', background: ALL_COLOR },
+            text: '전체 보기에서 ' + elsewhere.length + '명 찾음 →',
+            onClick: function () { switchTab(ALL); }
+          }));
+          return;
+        }
         box.appendChild(el('div', { cls: 'hint' }, [
           '찾는 손님이 없어요.', el('br'),
           '이름만, 또는 뒤 4자리만 입력해서 다시 찾아보세요.'
@@ -292,8 +330,9 @@
     }
 
     // 검색어가 비었을 때: 이름 첫 글자(ㄱ~ㅎ, 한글이 아니면 A) 버튼으로 손님을 나열한다.
-    function renderStart(box, src) {
-      var list = state.initial ? Logic.byInitial(state.customers, state.initial) : [];
+    function renderStart(box) {
+      var customers = visibleCustomers();
+      var list = state.initial ? Logic.byInitial(customers, state.initial) : [];
       var chosen = state.selectedKey ? list.filter(function (c) { return c.key === state.selectedKey; })[0] : null;
       if (chosen) {
         box.appendChild(el('button', {
@@ -304,12 +343,16 @@
         renderCustomer(box, chosen);
         return;
       }
-      var stats = Logic.sourceStats(src, state.data.completions);
+      var total = 0, open = 0;
+      (isAll() ? state.data.sources : [activeSource()]).forEach(function (s) {
+        var st = Logic.sourceStats(s, state.data.completions);
+        total += st.total; open += st.open;
+      });
       box.appendChild(el('div', { cls: 'start' }, [
         '이름과 전화번호 뒤 4자리를 입력하거나, 이름 첫 글자를 누르세요.', el('br'),
-        '이 시트: 주문 ' + stats.total + '건 · 미수령 ' + stats.open + '건'
+        (isAll() ? '전체' : '이 판매자') + ': 손님 ' + customers.length + '명 · 주문 ' + total + '건 · 미수령 ' + open + '건'
       ]));
-      var counts = Logic.initialCounts(state.customers);
+      var counts = Logic.initialCounts(customers);
       var grid = el('div', { cls: 'initials' });
       Logic.INITIALS.concat([Logic.OTHER_INITIAL]).forEach(function (k) {
         var btn = el('button', {
@@ -330,12 +373,17 @@
       renderCandidates(box, list);
     }
 
+    /** 판매자 색 칩: 이 손님이 어느 판매자에게 몇 건 주문했는지. */
+    function sellerChips(c) {
+      return state.data.sources.map(function (s) {
+        var n = (c.bySource[s.name] || []).length;
+        if (!n) return null;
+        return el('span', { cls: 'chip', style: { background: s.color }, text: s.name + ' ' + n + '건' });
+      }).filter(Boolean);
+    }
+
     function renderCandidates(box, list) {
       list.forEach(function (c) {
-        var parts = state.data.sources.map(function (s) {
-          var n = (c.bySource[s.name] || []).length;
-          return n ? s.name + ' ' + n + '건' : null;
-        }).filter(Boolean);
         box.appendChild(el('button', {
           cls: 'candidate',
           onClick: function () {
@@ -345,8 +393,11 @@
             window.scrollTo(0, 0);
           }
         }, [
-          el('b', { text: c.name + ' · ' + (c.last4 || '번호 없음') }),
-          el('span', { cls: 'sub', text: parts.join(' · ') + (c.nickname ? ' · 닉네임 ' + c.nickname : '') })
+          el('span', { cls: 'cand-main' }, [
+            el('b', { text: c.name + ' · ' + (c.last4 || '번호 없음') }),
+            el('span', { cls: 'chips' }, sellerChips(c))
+          ]),
+          c.nickname ? el('span', { cls: 'sub', text: '닉네임 ' + c.nickname }) : null
         ]));
       });
     }
@@ -361,7 +412,6 @@
     function renderCustomer(box, c) {
       var d = state.data;
       var sum = Logic.summarize(c, d.sources, d.completions, d.bonuses, d.threshold);
-      var mine = sum.sources[state.active];
 
       // 손님 요약
       var card = el('div', { cls: 'card' });
@@ -369,7 +419,8 @@
       if (c.nickname) card.appendChild(el('div', { cls: 'nick', text: '닉네임 ' + c.nickname }));
       card.appendChild(el('div', { cls: 'amounts' }, sum.sources.reduce(function (acc, s, i) {
         if (i) acc.push(' · ');
-        acc.push(s.name + ' ');
+        acc.push(el('span', { cls: 'seller-name', style: { color: s.color }, text: s.name }));
+        acc.push(' ');
         acc.push(el('b', { text: Logic.formatWon(s.validTotal) }));
         return acc;
       }, [])));
@@ -386,49 +437,64 @@
           onClick: function () { setBonus(c, !sum.bonusGiven); }
         }));
       }
-      sum.sources.forEach(function (s, i) {
-        if (i === state.active || !s.orders.length) return;
-        var open = s.openValid + s.openPending;
-        card.appendChild(el('button', {
-          cls: 'other',
-          style: { borderLeft: '6px solid ' + s.color },
-          text: s.name + ' 시트에도 ' + s.orders.length + '건 · 미수령 ' + open + '건  →',
-          onClick: function () { switchTab(i); }
-        }));
-      });
+      if (!isAll()) {
+        sum.sources.forEach(function (s, i) {
+          if (i === state.active || !s.orders.length) return;
+          var open = s.openValid + s.openPending;
+          card.appendChild(el('button', {
+            cls: 'other',
+            style: { borderLeft: '6px solid ' + s.color },
+            text: s.name + ' 시트에도 ' + s.orders.length + '건 · 미수령 ' + open + '건  →',
+            onClick: function () { switchTab(i); }
+          }));
+        });
+      }
       if (sum.cancelledCount) card.appendChild(el('div', { cls: 'note', text: '취소된 주문 ' + sum.cancelledCount + '건은 목록과 합계에서 뺐어요.' }));
       box.appendChild(card);
 
-      // 이 시트의 주문 목록
-      if (!mine.orders.length) {
-        box.appendChild(el('div', { cls: 'hint', text: mine.name + ' 시트에는 이 손님 주문이 없어요.' }));
+      // 주문 목록: 판매자 탭이면 그 판매자 것만, 전체 보기면 판매자 순서대로 모두 (판매자 색으로 구분).
+      var shown = isAll() ? sum.sources : [sum.sources[state.active]];
+      var label = isAll() ? '전체' : shown[0].name;
+      var any = shown.some(function (s) { return s.orders.length; });
+      if (!any) {
+        box.appendChild(el('div', { cls: 'hint', text: label + ' 시트에는 이 손님 주문이 없어요.' }));
         return;
       }
-      var hiddenDone = 0;
-      mine.orders.forEach(function (x) {
-        if (x.done && !state.showDone) { hiddenDone++; return; }
-        box.appendChild(renderOrder(mine, x));
+      var hiddenDone = 0, openValid = 0, openPending = 0;
+      var groups = [];
+      shown.forEach(function (s) {
+        s.orders.forEach(function (x) {
+          if (x.done && !state.showDone) { hiddenDone++; return; }
+          box.appendChild(renderOrder(s, x));
+        });
+        openValid += s.openValid;
+        openPending += s.openPending;
+        var nos = s.orders.filter(function (x) { return !x.done && x.kind === 'valid'; }).map(function (x) { return x.order.orderNo; });
+        if (nos.length) groups.push({ name: s.name, nos: nos });
       });
-      if (!mine.openValid && !mine.openPending) {
-        box.appendChild(el('div', { cls: 'alldone', text: '✓ ' + mine.name + ' 시트 주문은 모두 수령 완료했어요.' }));
+      if (!openValid && !openPending) {
+        box.appendChild(el('div', { cls: 'alldone', text: '✓ ' + label + ' 주문은 모두 수령 완료했어요.' }));
       }
       if (hiddenDone) box.appendChild(el('div', { cls: 'note', text: '수령 완료 ' + hiddenDone + '건은 숨겼어요. 아래 "완료 보기"를 켜면 보여요.' }));
-      if (mine.openPending) box.appendChild(el('div', { cls: 'note', text: '입금 미확인 주문 ' + mine.openPending + '건은 일괄 완료에서 빠져요.' }));
-      if (mine.openValid) {
-        var ids = mine.orders.filter(function (x) { return !x.done && x.kind === 'valid'; }).map(function (x) { return x.order.orderNo; });
+      if (openPending) box.appendChild(el('div', { cls: 'note', text: '입금 미확인 주문 ' + openPending + '건은 일괄 완료에서 빠져요.' }));
+      if (groups.length) {
+        var n = groups.reduce(function (a, g) { return a + g.nos.length; }, 0);
         box.appendChild(el('button', {
           cls: 'bulk',
-          text: mine.name + ' · 이 사람 모두 완료 (' + ids.length + '건)',
-          onClick: function () { setDone(mine.name, ids, true); }
+          text: label + ' · 이 사람 모두 완료 (' + n + '건)',
+          onClick: function () { setDone(groups, true); }
         }));
       }
     }
 
     function renderOrder(src, x) {
       var o = x.order;
-      var card = el('div', { cls: 'card order' + (x.done ? ' done' : '') });
+      var card = el('div', { cls: 'card order' + (x.done ? ' done' : ''), style: x.done ? null : { borderLeftColor: src.color } });
       card.appendChild(el('div', { cls: 'order-head' }, [
-        el('span', { text: '주문 ' + o.orderNo }),
+        el('span', {}, [
+          isAll() ? el('span', { cls: 'chip', style: { background: src.color }, text: src.name }) : null,
+          '주문 ' + o.orderNo
+        ]),
         el('span', { text: String(o.time).slice(0, 16) })
       ]));
       var list = el('ul', { cls: 'items' });
@@ -442,13 +508,14 @@
         x.kind === 'pending' ? el('span', { cls: 'badge warn', text: '입금 미확인 · ' + (o.status || '상태 없음') }) : null,
         x.done ? el('span', { cls: 'badge good', text: '수령 완료' }) : null
       ]);
+      var one = [{ name: src.name, nos: [o.orderNo] }];
       var btn;
       if (x.done) {
-        btn = el('button', { cls: 'btn-undo', text: '완료 취소', onClick: function () { setDone(src.name, [o.orderNo], false); } });
+        btn = el('button', { cls: 'btn-undo', text: '완료 취소', onClick: function () { setDone(one, false); } });
       } else if (x.kind === 'pending') {
-        btn = el('button', { cls: 'btn-pending', text: '그래도 이 구매 완료', onClick: function () { setDone(src.name, [o.orderNo], true); } });
+        btn = el('button', { cls: 'btn-pending', text: '그래도 이 구매 완료', onClick: function () { setDone(one, true); } });
       } else {
-        btn = el('button', { cls: 'btn-done', text: '이 구매만 완료', onClick: function () { setDone(src.name, [o.orderNo], true); } });
+        btn = el('button', { cls: 'btn-done', style: { background: src.color }, text: '이 구매만 완료', onClick: function () { setDone(one, true); } });
       }
       foot.appendChild(btn);
       card.appendChild(foot);
@@ -456,21 +523,26 @@
     }
 
     // ---- 기록 (화면에 먼저 반영하고, 저장은 뒤에서) -----------------------------
-    function setDone(sourceName, orderNos, done) {
+    // groups: [{ name: 판매자(시트) 이름, nos: [주문번호…] }]. 전체 보기의 일괄 완료는 판매자 여러 명에 걸친다.
+    function setDone(groups, done) {
       var comp = state.data.completions;
       var before = {};
-      orderNos.forEach(function (no) {
-        var k = Logic.completionKey(sourceName, no);
-        before[k] = !!comp[k];
-        if (done) comp[k] = true; else delete comp[k];
+      var count = 0;
+      groups.forEach(function (g) {
+        g.nos.forEach(function (no) {
+          var k = Logic.completionKey(g.name, no);
+          before[k] = !!comp[k];
+          if (done) comp[k] = true; else delete comp[k];
+          count++;
+        });
       });
       render();
-      call('setCompletion', sourceName, orderNos, done).then(function () {
-        toast((done ? '수령 완료 ' : '완료 취소 ') + orderNos.length + '건', '되돌리기', function () { setDone(sourceName, orderNos, !done); });
+      Promise.all(groups.map(function (g) { return call('setCompletion', g.name, g.nos, done); })).then(function () {
+        toast((done ? '수령 완료 ' : '완료 취소 ') + count + '건', '되돌리기', function () { setDone(groups, !done); });
       }).catch(function (err) {
         Object.keys(before).forEach(function (k) { if (before[k]) comp[k] = true; else delete comp[k]; });
         render();
-        toast('저장하지 못했어요. ' + errText(err), '다시 시도', function () { setDone(sourceName, orderNos, done); }, true);
+        toast('저장하지 못했어요. ' + errText(err), '다시 시도', function () { setDone(groups, done); }, true);
       });
     }
 

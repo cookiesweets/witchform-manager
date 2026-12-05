@@ -182,6 +182,16 @@ test('첫 글자 버튼으로 손님을 고르고 버튼마다 수를 센다', (
   assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), customers.length);
 });
 
+test('판매자 탭에는 그 판매자에게 주문한 손님만', () => {
+  const customers = Logic.groupCustomers(sources());
+  const names = src => plain(Logic.customersOf(customers, src).map(c => c.name + c.last4));
+  assert.deepEqual(names('서가람'), ['XYZ4321', '금수강2222', '김철수2222', '대한민2345', '동해물3333', '보우하4949']);
+  assert.deepEqual(names('윤나래'), ['김철수2222', '박지원6254', '박지원1234', '보우하4949']);
+  const union = new Set([...names('서가람'), ...names('윤나래')]);
+  assert.equal(union.size, customers.length);
+  assert.deepEqual(names('없는 판매자'), []);
+});
+
 // ---- 화면 로직: 합계와 특전 --------------------------------------------------------
 
 function find(customers, q) {
