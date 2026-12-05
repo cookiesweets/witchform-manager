@@ -51,6 +51,7 @@ def run():
         # 2. 두 시트 합계로 특전 대상
         search(page, '보우하 4949')
         expect(page.locator('.who')).to_have_text('보우하 · 4949')
+        expect(page.locator('.back')).to_have_count(0)  # 한 명만 찾으면 돌아갈 목록이 없다
         expect(page.locator('.total-row')).to_contain_text('부스 합계 34,000원')
         expect(page.locator('.badge.good')).to_have_text('특전 대상')
         expect(page.locator('.other')).to_contain_text('윤나래 시트에도 1건 · 미수령 1건')
@@ -91,7 +92,19 @@ def run():
         # 6. 동명이인 후보 → 고르기
         search(page, '박지원')
         expect(page.locator('.candidate')).to_have_count(2)
+        expect(page.locator('.back')).to_have_count(0)
         page.click('.candidate >> nth=0')
+        expect(page.locator('.who')).to_contain_text('박지원 · ')
+        first = page.locator('.who').inner_text()
+        shot(page, '06-picked-from-list')
+
+        # 6-1. 잘못 골랐으면 목록으로 돌아가서 다른 손님 고르기 (검색어 유지)
+        expect(page.locator('.back')).to_contain_text('손님 목록으로 돌아가기 (2명)')
+        page.click('.back')
+        expect(page.locator('.candidate')).to_have_count(2)
+        expect(page.locator('#q')).to_have_value('박지원')
+        page.click('.candidate >> nth=1')
+        expect(page.locator('.who')).not_to_have_text(first)
         expect(page.locator('.who')).to_contain_text('박지원 · ')
 
         # 7. 입금 미확인 주문: 일괄 완료에서 빠지고 개별 완료 버튼만
