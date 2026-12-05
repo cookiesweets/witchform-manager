@@ -44,9 +44,31 @@ def run():
         # 1. 처음 화면
         page, errors = open_page(browser)
         expect(page.locator('#banner')).to_have_text('서가람 시트')
-        expect(page.locator('.hint')).to_contain_text('주문 6건 · 미수령 6건')
+        expect(page.locator('.start')).to_contain_text('주문 6건 · 미수령 6건')
+        expect(page.locator('.ini')).to_have_count(15)
+        expect(page.locator('.candidate')).to_have_count(0)
         expect(page.locator('.tab').nth(1)).to_contain_text('미수령 4 / 4건')
         shot(page, '01-start')
+
+        # 1-1. 검색어 없이 첫 글자 버튼으로 찾기
+        expect(page.locator('.ini', has_text='ㄴ')).to_be_disabled()  # ㄴ으로 시작하는 손님 없음
+        page.click('.ini >> text=ㅂ')
+        expect(page.locator('.ini.active')).to_contain_text('3명')
+        expect(page.locator('.candidate')).to_have_count(3)
+        shot(page, '01b-initial-list')
+        page.click('.candidate >> text=보우하')
+        expect(page.locator('.who')).to_have_text('보우하 · 4949')
+        expect(page.locator('.initials')).to_have_count(0)
+        page.click('.back')
+        expect(page.locator('.candidate')).to_have_count(3)
+        page.click('.ini >> text=A')
+        expect(page.locator('.candidate')).to_have_count(1)
+        expect(page.locator('.candidate')).to_contain_text('XYZ')
+        page.click('.ini.active')  # 다시 누르면 접힌다
+        expect(page.locator('.candidate')).to_have_count(0)
+        page.click('.ini >> text=ㄱ')
+        search(page, '보우하')  # 입력하면 버튼 대신 검색 결과
+        expect(page.locator('.initials')).to_have_count(0)
 
         # 2. 두 시트 합계로 특전 대상
         search(page, '보우하 4949')

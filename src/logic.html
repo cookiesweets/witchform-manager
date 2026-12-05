@@ -86,6 +86,39 @@ var Logic = (function () {
     return matches;
   }
 
+  // 이름 첫 글자 버튼. 쌍자음(ㄲ ㄸ ㅃ ㅆ ㅉ)은 예사소리 버튼(ㄱ ㄷ ㅂ ㅅ ㅈ)에 함께 넣는다.
+  var INITIALS = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  var OTHER_INITIAL = 'A';
+  // 한글 음절의 첫소리 19개를 순서대로 버튼에 대응시킨 것 (ㄱ ㄲ ㄴ ㄷ ㄸ ㄹ ㅁ ㅂ ㅃ ㅅ ㅆ ㅇ ㅈ ㅉ ㅊ ㅋ ㅌ ㅍ ㅎ).
+  var CHOSEONG_BUTTON = 'ㄱㄱㄴㄷㄷㄹㅁㅂㅂㅅㅅㅇㅈㅈㅊㅋㅌㅍㅎ';
+  // 이름이 자음 글자(호환용 자모)로 시작할 때의 대응.
+  var JAMO_BUTTON = { 'ㄱ': 'ㄱ', 'ㄲ': 'ㄱ', 'ㄴ': 'ㄴ', 'ㄷ': 'ㄷ', 'ㄸ': 'ㄷ', 'ㄹ': 'ㄹ', 'ㅁ': 'ㅁ', 'ㅂ': 'ㅂ', 'ㅃ': 'ㅂ',
+    'ㅅ': 'ㅅ', 'ㅆ': 'ㅅ', 'ㅇ': 'ㅇ', 'ㅈ': 'ㅈ', 'ㅉ': 'ㅈ', 'ㅊ': 'ㅊ', 'ㅋ': 'ㅋ', 'ㅌ': 'ㅌ', 'ㅍ': 'ㅍ', 'ㅎ': 'ㅎ' };
+
+  /**
+   * 이름 첫 글자가 속하는 버튼: 'ㄱ'~'ㅎ', 한글이 아니면 'A'.
+   * 한글 음절은 (글자 코드 - 0xAC00)을 588(= 가운뎃소리 21 × 끝소리 28)로 나눈 몫이 첫소리 번호다.
+   */
+  function initialOf(name) {
+    var ch = String(name == null ? '' : name).normalize('NFC').trim().charAt(0);
+    var code = ch.charCodeAt(0);
+    if (code >= 0xAC00 && code <= 0xD7A3) return CHOSEONG_BUTTON.charAt(Math.floor((code - 0xAC00) / 588));
+    return JAMO_BUTTON[ch] || OTHER_INITIAL;
+  }
+
+  /** 첫 글자 버튼(ㄱ~ㅎ, A)에 해당하는 손님들. 이름순. */
+  function byInitial(customers, initial) {
+    return (customers || []).filter(function (c) { return initialOf(c.name) === initial; });
+  }
+
+  /** 버튼마다 손님 수. { 'ㄱ': 2, ..., 'A': 1 } */
+  function initialCounts(customers) {
+    var counts = {};
+    INITIALS.concat([OTHER_INITIAL]).forEach(function (k) { counts[k] = 0; });
+    (customers || []).forEach(function (c) { counts[initialOf(c.name)]++; });
+    return counts;
+  }
+
   /** 손님 한 명의 시트별 주문·금액과 부스 합계, 특전 여부. */
   function summarize(customer, sources, completions, bonuses, threshold) {
     completions = completions || {};
@@ -150,6 +183,11 @@ var Logic = (function () {
     completionKey: completionKey,
     groupCustomers: groupCustomers,
     search: search,
+    INITIALS: INITIALS,
+    OTHER_INITIAL: OTHER_INITIAL,
+    initialOf: initialOf,
+    byInitial: byInitial,
+    initialCounts: initialCounts,
     summarize: summarize,
     sourceStats: sourceStats,
     formatWon: formatWon
