@@ -295,7 +295,7 @@
         state.safePay = Logic.safePayIndex((data.safePay || {}).entries || (data.safePay || {}).orderNos, data.sources);
         if (state.active >= data.sources.length) state.active = -1;  // -1: 전체 보기
         state.loading = false;
-        $('loadedAt').textContent = '불러온 시각 ' + String(data.loadedAt).slice(11, 16);
+        $('loadedAt').textContent = '불러온 시각 ' + String(data.loadedAt).slice(11, 16) + (data.version ? ' · v' + data.version : '');
         render();
       }).catch(function (err) {
         state.loading = false;
@@ -475,7 +475,12 @@
       var n = state.safePay.entries.length;
       var style = { textAlign: 'center', marginBottom: '10px' };
       if (!n) {
-        box.appendChild(el('div', { cls: 'note', style: style, text: 'QR 인증(안전결제) 명단이 없어요. 관리용 시트에 윗치폼 "건별 세부 내역" 탭을 넣고 새로고침하세요.' }));
+        style.color = '#b91c1c';
+        box.appendChild(el('div', { cls: 'note', style: style }, [
+          'QR 인증(안전결제) 명단을 찾지 못했어요. 관리용 시트에 윗치폼 "건별 세부 내역"을 머리글째 넣고 새로고침하세요.',
+          (sp.looked || []).length ? el('br') : null,
+          (sp.looked || []).length ? '살펴본 탭 → ' + sp.looked.join(' / ') : null
+        ]));
         return;
       }
       var missing = Logic.unmatchedSafePay(state.safePay, state.data.sources);

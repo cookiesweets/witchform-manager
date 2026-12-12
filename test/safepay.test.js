@@ -37,6 +37,10 @@ test('주문번호 열이 없으면 알려 준다', () => {
 test('탭 이름이 달라도 머리글로 안전결제 명단인지 알아본다', () => {
   assert.equal(code.looksLikeSafePay_(fixture('safepay').slice(0, 1)), true);
   assert.equal(code.looksLikeSafePay_([[], ['번호', '주문 번호', '정산 상태']]), true);
+  // 결제 방식만 있고 정산 상태가 없으면(주문 시트일 수 있음) 명단으로 보지 않는다
+  assert.equal(code.looksLikeSafePay_([['주문번호', '결제방식', '주문자명']]), false);
+  // 맥에서 만든 파일처럼 한글 자모가 풀어진(NFD) 머리글도 알아본다
+  assert.equal(code.looksLikeSafePay_([['주문번호'.normalize('NFD'), '정산 상태'.normalize('NFD')]]), true);
   assert.equal(code.looksLikeSafePay_(fixture('garam').slice(0, 1)), false); // 주문 시트는 아님
 });
 
@@ -89,4 +93,28 @@ test('손님 화면: 안전결제 주문에 표시가 붙고 QR 인증 건수를
 
 test('명단에 있지만 주문 시트에 주문번호도 이름도 없는 줄을 알려 준다', () => {
   assert.deepEqual(plain(Logic.unmatchedSafePay(index(), sources())), ['9352554-79999999']);
+});
+
+test('명단 탭 찾기: 이름·머리글로 찾고, 주문 탭과 기록 탭은 건너뛰며, 살펴본 탭을 남긴다', () => {
+  function fakeSheet(id, name, values) {
+    return {
+      getName: () => name, getSheetId: () => id,
+      getLastRow: () => values.length, getLastColumn: () => (values[0] || []).length,
+      getRange: (r, c, nr) => ({ getDisplayValues: () => values.slice(r - 1, r - 1 + nr) }),
+      getDataRange: () => ({ getDisplayValues: () => values })
+    };
+  }
+  const list = fixture('safepay');
+  const result = { entries: [], tabs: [], errors: [], looked: [] };
+  code.scanSafePay_([
+    fakeSheet(1, '설정', [['특전 기준 금액', 30000]]),
+    fakeSheet(2, '건별 세부 내역'.normalize('NFD'), list),   // 이름으로 찾음
+    fakeSheet(3, '시트2', list),                              // 머리글로 찾음
+    fakeSheet(4, '시트3', fixture('garam')),                  // 주문 시트 → 아님
+    fakeSheet(5, '주문', list)                                 // 건너뛸 탭
+  ], result, '관리용 시트', 5);
+  assert.equal(result.entries.length, 10);
+  assert.equal(result.tabs.length, 2);
+  assert.deepEqual(plain(result.errors), []);
+  assert.match(result.looked[0], /관리용 시트: 설정, .*시트2, 시트3, 주문/);
 });

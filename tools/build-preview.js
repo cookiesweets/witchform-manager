@@ -20,7 +20,7 @@ const data = {
   ],
   completions: {},
   bonuses: {},
-  safePay: { entries: code.extractSafePayEntries_(fixture('safepay')), tabs: ['건별 세부 내역 (5건)'], errors: [] },
+  safePay: { entries: code.extractSafePayEntries_(fixture('safepay')), tabs: ['건별 세부 내역 (5건)'], errors: [], looked: ['관리용 시트 "테스트 부스 주문 관리": 설정, 완료기록, 특전지급, 건별 세부 내역'] },
   loadedAt: '2026-12-03 21:40:00'
 };
 
