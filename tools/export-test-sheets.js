@@ -8,7 +8,7 @@ const { fixture } = require('../test/load');
 
 const root = path.join(__dirname, '..');
 const outDir = path.join(root, 'sample-sheets');
-const SHEETS = [['garam', '테스트_서가람_주문.csv'], ['narae', '테스트_윤나래_주문.csv']];
+const SHEETS = [['garam', '테스트_서가람_주문.csv'], ['narae', '테스트_윤나래_주문.csv'], ['safepay', '테스트_안전결제_건별세부내역.csv']];
 
 function cell(v) {
   if (v == null) return '';

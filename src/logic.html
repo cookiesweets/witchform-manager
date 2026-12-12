@@ -124,16 +124,70 @@ var Logic = (function () {
     return (customers || []).filter(function (c) { return (c.bySource[sourceName] || []).length > 0; });
   }
 
+  // ---- 안전결제(QR 인증) 대상 ----------------------------------------------------
+  // 정산 파일의 주문번호("5518295-67978201")와 주문 시트의 주문번호("5518295_67978201")는 구분 기호가 다를 수 있다.
+  // 그래서 숫자만 남긴 전체 값, 또는 마지막 숫자 묶음(주문 일련번호 "67978201")이 같으면 같은 주문으로 본다.
+  function safePayKeys(orderNo) {
+    var s = String(orderNo == null ? '' : orderNo);
+    var groups = s.match(/\d+/g) || [];
+    if (!groups.length) return [];
+    var keys = ['f:' + groups.join('')];
+    var last = groups[groups.length - 1];
+    if (last.length >= 6) keys.push('l:' + last);
+    return keys;
+  }
+
+  /** 안전결제 명단(주문번호 목록) → 빠른 대조용 표. */
+  function safePaySet(orderNos) {
+    var set = {};
+    (orderNos || []).forEach(function (no) {
+      safePayKeys(no).forEach(function (k) { set[k] = String(no); });
+    });
+    return set;
+  }
+
+  function isSafePay(set, orderNo) {
+    if (!set) return false;
+    return safePayKeys(orderNo).some(function (k) { return !!set[k]; });
+  }
+
+  /** 손님의 (취소되지 않은) 주문 중 안전결제 대상 건수. */
+  function safePayCount(customer, set) {
+    var n = 0;
+    Object.keys(customer.bySource || {}).forEach(function (name) {
+      customer.bySource[name].forEach(function (o) { if (isSafePay(set, o.orderNo)) n++; });
+    });
+    return n;
+  }
+
+  /** 명단의 주문번호 중 어느 주문 시트에서도 찾지 못한 것 (취소 주문 포함해서 찾는다). */
+  function unmatchedSafePay(orderNos, sources) {
+    var mine = {};
+    (sources || []).forEach(function (src) {
+      (src.orders || []).forEach(function (o) { safePayKeys(o.orderNo).forEach(function (k) { mine[k] = true; }); });
+    });
+    var seen = {};
+    return (orderNos || []).filter(function (no) {
+      var keys = safePayKeys(no);
+      var id = keys[0];
+      if (!id || seen[id]) return false;
+      seen[id] = true;
+      return !keys.some(function (k) { return mine[k]; });
+    });
+  }
+
   /** 손님 한 명의 시트별 주문·금액과 부스 합계, 특전 여부. */
-  function summarize(customer, sources, completions, bonuses, threshold) {
+  function summarize(customer, sources, completions, bonuses, threshold, safePay) {
     completions = completions || {};
+    var qrCount = 0, qrOpen = 0;
     var boothTotal = 0;
     var perSource = (sources || []).map(function (src) {
       var orders = (customer.bySource[src.name] || []).map(function (o) {
         return {
           order: o,
           kind: statusKind(o.status),
-          done: !!completions[completionKey(src.name, o.orderNo)]
+          done: !!completions[completionKey(src.name, o.orderNo)],
+          safePay: isSafePay(safePay, o.orderNo)
         };
       });
       orders.sort(function (a, b) {
@@ -143,6 +197,7 @@ var Logic = (function () {
       var validTotal = 0, openValid = 0, openPending = 0, doneCount = 0;
       orders.forEach(function (x) {
         if (x.kind === 'valid') validTotal += x.order.total;
+        if (x.safePay) { qrCount++; if (!x.done) qrOpen++; }
         if (x.done) doneCount++;
         else if (x.kind === 'valid') openValid++;
         else openPending++;
@@ -160,7 +215,9 @@ var Logic = (function () {
       eligible: boothTotal >= threshold,
       shortBy: Math.max(0, threshold - boothTotal),
       bonusGiven: !!(bonuses || {})[customer.key],
-      cancelledCount: customer.cancelled.length
+      cancelledCount: customer.cancelled.length,
+      qrCount: qrCount,
+      qrOpen: qrOpen
     };
   }
 
@@ -196,7 +253,12 @@ var Logic = (function () {
     customersOf: customersOf,
     summarize: summarize,
     sourceStats: sourceStats,
-    formatWon: formatWon
+    formatWon: formatWon,
+    safePayKeys: safePayKeys,
+    safePaySet: safePaySet,
+    isSafePay: isSafePay,
+    safePayCount: safePayCount,
+    unmatchedSafePay: unmatchedSafePay
   };
 })();
 </script>
