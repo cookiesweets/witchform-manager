@@ -20,7 +20,7 @@ const data = {
   ],
   completions: {},
   bonuses: {},
-  safePay: { orderNos: code.extractSafePayOrderNos_(fixture('safepay')), tabs: ['안전결제'], errors: [] },
+  safePay: { entries: code.extractSafePayEntries_(fixture('safepay')), tabs: ['건별 세부 내역 (5건)'], errors: [] },
   loadedAt: '2026-12-03 21:40:00'
 };
 
