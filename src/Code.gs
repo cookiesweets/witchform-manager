@@ -11,6 +11,9 @@
 var SETTINGS_TAB = '설정';
 var COMPLETION_TAB = '완료기록';
 var BONUS_TAB = '특전지급';
+// 안전결제(QR 인증) 명단 탭: 이름이 "안전결제"를 포함하거나 "건별 세부 내역"으로 시작하는 탭을 모두 읽는다.
+// 윗치폼 정산의 "건별 세부 내역" 엑셀을 가져오면 이 이름의 탭이 생긴다. 판매자마다 탭을 따로 둬도 된다.
+var SAFEPAY_TAB = /안전결제|^건별\s*세부\s*내역/;
 
 // ---- 설정 탭의 위치 ---------------------------------------------------------
 // A1: "특전 기준 금액", B1: 금액
@@ -120,6 +123,7 @@ function getData() {
     sources: sources,
     completions: latestState_(readLog_(admin, COMPLETION_TAB), function (r) { return r[1] + '|' + r[2]; }, '완료'),
     bonuses: latestState_(readLog_(admin, BONUS_TAB), function (r) { return r[1]; }, '지급'),
+    safePay: readSafePay_(admin),
     loadedAt: formatTime_(new Date())
   };
 }
@@ -201,6 +205,26 @@ function pickSheet_(sheets, tabName, url) {
   return sheets[0] || null;
 }
 
+/**
+ * 안전결제 명단 탭들에서 주문번호만 모은다. 이름·금액 등 다른 열은 아이패드로 보내지 않는다.
+ * 탭이 없으면 빈 목록. 한 탭을 못 읽어도 다른 탭은 계속 읽고 오류 문구만 붙인다.
+ */
+function readSafePay_(admin) {
+  var result = { orderNos: [], tabs: [], errors: [] };
+  admin.getSheets().forEach(function (sheet) {
+    var name = sheet.getName();
+    if (!SAFEPAY_TAB.test(name)) return;
+    try {
+      var nos = extractSafePayOrderNos_(sheet.getDataRange().getDisplayValues());
+      result.orderNos = result.orderNos.concat(nos);
+      result.tabs.push(name);
+    } catch (err) {
+      result.errors.push('"' + name + '" 탭: ' + String(err && err.message || err));
+    }
+  });
+  return result;
+}
+
 function readLog_(admin, tabName) {
   var sheet = admin.getSheetByName(tabName);
   if (!sheet || sheet.getLastRow() < 2) return [];
@@ -274,6 +298,32 @@ function extractOrders_(values) {
     });
   }
   return orders;
+}
+
+/**
+ * 안전결제 명단(윗치폼 정산 "건별 세부 내역")에서 주문번호 목록을 뽑는다.
+ * 머리글 행은 위에서 10행 안에 "주문번호" 칸이 있는 행으로 찾는다(붙여 넣을 때 위에 빈 줄이 있어도 되게).
+ * "정산 상태"에 취소·환불이 들어간 건은 뺀다.
+ */
+function extractSafePayOrderNos_(values) {
+  values = values || [];
+  var headerRow = -1, col = -1;
+  for (var r = 0; r < Math.min(values.length, 10) && headerRow < 0; r++) {
+    for (var c = 0; c < values[r].length; c++) {
+      if (String(values[r][c] == null ? '' : values[r][c]).replace(/\s/g, '') === '주문번호') { headerRow = r; col = c; break; }
+    }
+  }
+  if (headerRow < 0) throw new Error('"주문번호" 열을 찾지 못했어요. 윗치폼 "건별 세부 내역" 파일을 머리글째 붙여 넣어 주세요.');
+  var header = values[headerRow].map(function (h) { return String(h == null ? '' : h).replace(/\s/g, ''); });
+  var statusCol = header.indexOf('정산상태');
+  var nos = [];
+  for (var i = headerRow + 1; i < values.length; i++) {
+    var no = String(values[i][col] == null ? '' : values[i][col]).trim();
+    if (!no || !/\d/.test(no)) continue;
+    if (statusCol >= 0 && /취소|환불/.test(String(values[i][statusCol] || ''))) continue;
+    nos.push(no);
+  }
+  return nos;
 }
 
 /**
