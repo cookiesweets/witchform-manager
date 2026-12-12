@@ -187,11 +187,14 @@ var Logic = (function () {
   /**
    * 판매자별 색인 만들기: { 판매자 이름: 색인 }. 판매자마다 자기 주문 시트 파일의 명단만 쓰고,
    * 그 판매자 주문과만 대조한다(다른 판매자의 동명이인에게 표시가 붙지 않게).
+   * 관리용 시트의 명단(sharedEntries)은 예전 방식과 같게 모든 판매자 주문과 대조한다.
    */
-  function safePayBySource(sources) {
+  function safePayBySource(sources, sharedEntries) {
     var map = {};
     (sources || []).forEach(function (src) {
-      map[src.name] = safePayIndex((src.safePay || {}).entries, [src]);
+      // sharedEntries: 관리용 시트에 넣은 명단(예전 방식). 모든 판매자에게 함께 쓴다.
+      // 주문번호로 어느 판매자 주문과든 맞은 줄은 이름 대조에 쓰지 않는다(그래서 모든 판매자 주문을 넘긴다).
+      map[src.name] = safePayIndex(((src.safePay || {}).entries || []).concat(sharedEntries || []), sources);
     });
     return map;
   }

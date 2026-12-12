@@ -116,7 +116,9 @@ test('판매자별 명단은 그 판매자 주문과만 대조한다', () => {
   const wrong = srcs.map(s => Object.assign({}, s, { safePay: { entries: s.name === '윤나래' ? code.extractSafePayEntries_(fixture('safepay-garam')) : [] } }));
   const sum2 = Logic.summarize(kim, wrong, {}, {}, 30000, Logic.safePayBySource(wrong));
   assert.equal(sum2.qrCount, 0);
-  assert.equal(sum2.qrMaybe, 1); // 이름만 같은 윤나래 주문은 "확인 필요"
+  assert.equal(sum2.qrMaybe, 0); // 서가람 주문번호와 맞는 줄이라 이름 대조에도 쓰지 않는다
+  // 대신 시작 화면에 "이 판매자 주문에서 찾지 못했어요"로 드러난다
+  assert.equal(Logic.unmatchedSafePay(Logic.safePayIndex(wrong[1].safePay.entries, [wrong[1]]), [wrong[1]]).length, 1); // 금수강 (김철수는 같은 이름이 있어 빠짐)
 });
 
 test('명단이 없는 판매자가 있어도 다른 판매자 대조에는 영향이 없다', () => {
@@ -150,4 +152,20 @@ test('명단 탭 찾기: 이름·머리글로 찾고, 주문 탭과 기록 탭�
   assert.equal(result.tabs.length, 2);
   assert.deepEqual(plain(result.errors), []);
   assert.match(result.looked[0], /관리용 시트: 설정, .*시트2, 시트3, 주문/);
+});
+
+test('관리용 시트에 넣은 명단(예전 방식)도 모든 판매자 주문과 계속 대조한다', () => {
+  const srcs = sources().map(s => Object.assign({}, s, { safePay: undefined }));
+  const shared = allEntries();
+  const map = Logic.safePayBySource(srcs, shared);
+  const groups = Logic.groupCustomers(srcs);
+  const kim = Logic.search(groups, '김철수')[0];
+  assert.equal(Logic.summarize(kim, srcs, {}, {}, 30000, map).qrCount, 1);
+  const bo = Logic.search(groups, '보우하')[0];
+  assert.equal(Logic.summarize(bo, srcs, {}, {}, 30000, map).qrCount, 1);
+  // 판매자 명단과 관리용 명단이 겹쳐도 한 번만 센다
+  const both = Logic.safePayBySource(sources(), shared);
+  assert.equal(Logic.summarize(kim, sources(), {}, {}, 30000, both).qrCount, 1);
+  // 주문번호로 이미 맞은 줄 때문에 다른 판매자 주문에 "이름만 일치"가 붙지 않는다
+  assert.equal(Logic.summarize(kim, srcs, {}, {}, 30000, map).qrMaybe, 0);
 });

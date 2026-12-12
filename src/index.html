@@ -292,7 +292,7 @@
       call('getData').then(function (data) {
         state.data = data;
         state.customers = Logic.groupCustomers(data.sources);
-        state.safePay = Logic.safePayBySource(data.sources);
+        state.safePay = Logic.safePayBySource(data.sources, (data.adminSafePay || {}).entries);
         if (state.active >= data.sources.length) state.active = -1;  // -1: 전체 보기
         state.loading = false;
         $('loadedAt').textContent = '불러온 시각 ' + String(data.loadedAt).slice(11, 16) + (data.version ? ' · v' + data.version : '');
@@ -474,12 +474,19 @@
      */
     function renderSafePayStatus(box) {
       var shown = isAll() ? state.data.sources : [activeSource()];
+      var adm = state.data.adminSafePay || {};
+      (adm.errors || []).forEach(function (e) { box.appendChild(el('div', { cls: 'card error' }, ['안전결제 명단을 읽지 못했어요. ' + e])); });
+      if ((adm.entries || []).length) {
+        box.appendChild(el('div', { cls: 'note', style: { textAlign: 'center', marginBottom: '6px' },
+          text: '관리용 시트 공통 명단 ' + adm.entries.length + '건 (' + (adm.tabs || []).join(', ') + ') · 모든 판매자와 대조' }));
+      }
       shown.forEach(function (src) {
         if (src.error) return;
         var sp = src.safePay || {};
         (sp.errors || []).forEach(function (e) { box.appendChild(el('div', { cls: 'card error' }, [src.name + ' 안전결제 명단을 읽지 못했어요. ' + e])); });
-        var idx = state.safePay[src.name];
-        var n = idx ? idx.entries.length : 0;
+        var own = sp.entries || [];
+        var idx = Logic.safePayIndex(own, [src]);
+        var n = own.length;
         var style = { textAlign: 'center', marginBottom: '6px' };
         var text;
         if (!n) {

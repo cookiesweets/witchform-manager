@@ -15,7 +15,7 @@ var BONUS_TAB = '특전지급';
 // 윗치폼 정산의 "건별 세부 내역" 엑셀을 가져오면 이 이름의 탭이 생긴다. 판매자마다 탭을 따로 둬도 된다.
 var SAFEPAY_TAB = /안전결제|^\s*건별\s*세부\s*내역/;
 // 화면 아래에 보이는 코드 버전. 아이패드에 새 코드가 배포됐는지 확인할 때 쓴다.
-var APP_VERSION = '2026-12-12d';
+var APP_VERSION = '2026-12-12e';
 
 // ---- 설정 탭의 위치 ---------------------------------------------------------
 // A1: "특전 기준 금액", B1: 금액
@@ -125,8 +125,12 @@ function getData() {
       return { name: src.name, color: src.color, orders: [], error: String(err && err.message || err) };
     }
   });
+  // 예전 방식(관리용 시트에 넣은 명단)도 계속 읽는다. 모든 판매자 주문과 대조한다.
+  var adminSafePay = { entries: [], tabs: [], errors: [], looked: [] };
+  scanSafePay_(admin.getSheets(), adminSafePay, '관리용 시트 "' + admin.getName() + '"', null);
   return {
     version: APP_VERSION,
+    adminSafePay: adminSafePay,
     threshold: settings.threshold,
     sources: sources,
     completions: latestState_(readLog_(admin, COMPLETION_TAB), function (r) { return r[1] + '|' + r[2]; }, '완료'),
@@ -272,6 +276,10 @@ function checkSafePay() {
       return '■ ' + src.name + ': 주문 시트를 열지 못했어요. ' + String(e && e.message || e);
     }
   });
+  var adm = { entries: [], tabs: [], errors: [], looked: [] };
+  scanSafePay_(admin.getSheets(), adm, '관리용 시트', null);
+  lines.push('■ 관리용 시트(모든 판매자 공통, 예전 방식): ' + (adm.entries.length ? '명단 ' + adm.entries.length + '건 (' + adm.tabs.join(', ') + ')' : '명단 없음') +
+    (adm.errors.length ? '\n   오류: ' + adm.errors.join(' / ') : ''));
   SpreadsheetApp.getUi().alert('안전결제 명단 확인\n\n' + lines.join('\n\n') + '\n\n코드 버전: ' + APP_VERSION);
 }
 
