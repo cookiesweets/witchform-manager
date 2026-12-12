@@ -206,18 +206,26 @@ function pickSheet_(sheets, tabName, url) {
 }
 
 /**
- * 안전결제 명단 탭들에서 주문번호만 모은다. 이름·금액 등 다른 열은 아이패드로 보내지 않는다.
- * 탭이 없으면 빈 목록. 한 탭을 못 읽어도 다른 탭은 계속 읽고 오류 문구만 붙인다.
+ * 안전결제 명단을 모은다. 이런 탭을 읽는다.
+ * - 이름에 "안전결제"가 들어가거나 "건별 세부 내역"으로 시작하는 탭
+ * - 이름이 달라도(예: "시트5") 위쪽 10행 안에 "주문번호"와 "정산 상태"(또는 "결제 방식") 머리글이 있는 탭
+ * 아이패드로는 대조에 필요한 주문번호·주문자명·주문 금액만 보낸다.
+ * 한 탭을 못 읽어도 다른 탭은 계속 읽고 오류 문구만 붙인다.
  */
 function readSafePay_(admin) {
-  var result = { orderNos: [], tabs: [], errors: [] };
+  var result = { entries: [], tabs: [], errors: [] };
   admin.getSheets().forEach(function (sheet) {
     var name = sheet.getName();
-    if (!SAFEPAY_TAB.test(name)) return;
+    if (name === SETTINGS_TAB || name === COMPLETION_TAB || name === BONUS_TAB) return;
     try {
-      var nos = extractSafePayOrderNos_(sheet.getDataRange().getDisplayValues());
-      result.orderNos = result.orderNos.concat(nos);
-      result.tabs.push(name);
+      if (!SAFEPAY_TAB.test(name)) {
+        var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
+        if (lastRow < 1 || lastCol < 1) return;
+        if (!looksLikeSafePay_(sheet.getRange(1, 1, Math.min(10, lastRow), lastCol).getDisplayValues())) return;
+      }
+      var entries = extractSafePayEntries_(sheet.getDataRange().getDisplayValues());
+      result.entries = result.entries.concat(entries);
+      result.tabs.push(name + ' (' + entries.length + '건)');
     } catch (err) {
       result.errors.push('"' + name + '" 탭: ' + String(err && err.message || err));
     }
@@ -300,30 +308,50 @@ function extractOrders_(values) {
   return orders;
 }
 
+/** 머리글 칸 비교용: 공백을 모두 뺀다. "정산 상태" → "정산상태" */
+function headerKey_(v) {
+  return String(v == null ? '' : v).replace(/\s/g, '');
+}
+
+/** 위쪽 행들이 윗치폼 정산 "건별 세부 내역" 머리글처럼 보이는지. */
+function looksLikeSafePay_(rows) {
+  return (rows || []).some(function (r) {
+    var h = r.map(headerKey_);
+    return h.indexOf('주문번호') >= 0 && (h.indexOf('정산상태') >= 0 || h.indexOf('결제방식') >= 0);
+  });
+}
+
 /**
- * 안전결제 명단(윗치폼 정산 "건별 세부 내역")에서 주문번호 목록을 뽑는다.
+ * 안전결제 명단(윗치폼 정산 "건별 세부 내역")에서 { orderNo, name, total } 목록을 뽑는다.
  * 머리글 행은 위에서 10행 안에 "주문번호" 칸이 있는 행으로 찾는다(붙여 넣을 때 위에 빈 줄이 있어도 되게).
- * "정산 상태"에 취소·환불이 들어간 건은 뺀다.
+ * "정산 상태"에 취소·환불이 들어간 건은 뺀다. 주문번호가 비어도 주문자명이 있으면 남긴다(이름으로 대조).
  */
-function extractSafePayOrderNos_(values) {
+function extractSafePayEntries_(values) {
   values = values || [];
-  var headerRow = -1, col = -1;
-  for (var r = 0; r < Math.min(values.length, 10) && headerRow < 0; r++) {
-    for (var c = 0; c < values[r].length; c++) {
-      if (String(values[r][c] == null ? '' : values[r][c]).replace(/\s/g, '') === '주문번호') { headerRow = r; col = c; break; }
-    }
+  var headerRow = -1;
+  for (var r = 0; r < Math.min(values.length, 10); r++) {
+    if (values[r].map(headerKey_).indexOf('주문번호') >= 0) { headerRow = r; break; }
   }
   if (headerRow < 0) throw new Error('"주문번호" 열을 찾지 못했어요. 윗치폼 "건별 세부 내역" 파일을 머리글째 붙여 넣어 주세요.');
-  var header = values[headerRow].map(function (h) { return String(h == null ? '' : h).replace(/\s/g, ''); });
-  var statusCol = header.indexOf('정산상태');
-  var nos = [];
+  var header = values[headerRow].map(headerKey_);
+  var col = {
+    orderNo: header.indexOf('주문번호'),
+    name: header.indexOf('주문자명'),
+    total: header.indexOf('주문금액'),
+    status: header.indexOf('정산상태')
+  };
+  function cellAt(row, c) { return c < 0 ? '' : String(row[c] == null ? '' : row[c]).trim(); }
+  var entries = [];
   for (var i = headerRow + 1; i < values.length; i++) {
-    var no = String(values[i][col] == null ? '' : values[i][col]).trim();
-    if (!no || !/\d/.test(no)) continue;
-    if (statusCol >= 0 && /취소|환불/.test(String(values[i][statusCol] || ''))) continue;
-    nos.push(no);
+    var row = values[i];
+    var orderNo = cellAt(row, col.orderNo);
+    var name = cellAt(row, col.name);
+    if (!/\d/.test(orderNo)) orderNo = '';
+    if (!orderNo && !name) continue;
+    if (/취소|환불/.test(cellAt(row, col.status))) continue;
+    entries.push({ orderNo: orderNo, name: name, total: toNumber_(cellAt(row, col.total)) });
   }
-  return nos;
+  return entries;
 }
 
 /**
