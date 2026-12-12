@@ -15,7 +15,7 @@ var BONUS_TAB = '특전지급';
 // 윗치폼 정산의 "건별 세부 내역" 엑셀을 가져오면 이 이름의 탭이 생긴다. 판매자마다 탭을 따로 둬도 된다.
 var SAFEPAY_TAB = /안전결제|^\s*건별\s*세부\s*내역/;
 // 화면 아래에 보이는 코드 버전. 아이패드에 새 코드가 배포됐는지 확인할 때 쓴다.
-var APP_VERSION = '2026-12-12c';
+var APP_VERSION = '2026-12-12d';
 
 // ---- 설정 탭의 위치 ---------------------------------------------------------
 // A1: "특전 기준 금액", B1: 금액
@@ -112,14 +112,15 @@ function adminSpreadsheet_() {
 function getData() {
   var admin = adminSpreadsheet_();
   var settings = readSettings_(admin);
-  var safePay = readSafePay_(admin);
   var sources = settings.sources.map(function (src) {
     if (src.error) return { name: src.name, color: src.color, orders: [], error: src.error };
     try {
       var opened = openSource_(src);
-      // 명단을 주문 시트 쪽 파일에 넣은 경우도 찾는다 (주문 탭 자체는 빼고).
-      scanSafePay_(opened.ss.getSheets(), safePay, src.name + ' 시트 파일', opened.sheet.getSheetId());
-      return { name: src.name, color: src.color, orders: extractOrders_(opened.sheet.getDataRange().getValues()) };
+      return {
+        name: src.name, color: src.color,
+        orders: extractOrders_(opened.sheet.getDataRange().getValues()),
+        safePay: readSafePay_(opened.ss, opened.sheet.getSheetId())
+      };
     } catch (err) {
       return { name: src.name, color: src.color, orders: [], error: String(err && err.message || err) };
     }
@@ -130,7 +131,6 @@ function getData() {
     sources: sources,
     completions: latestState_(readLog_(admin, COMPLETION_TAB), function (r) { return r[1] + '|' + r[2]; }, '완료'),
     bonuses: latestState_(readLog_(admin, BONUS_TAB), function (r) { return r[1]; }, '지급'),
-    safePay: safePay,
     loadedAt: formatTime_(new Date())
   };
 }
@@ -218,15 +218,17 @@ function pickSheet_(sheets, tabName, url) {
 }
 
 /**
- * 안전결제 명단을 모은다. 관리용 시트의 탭 중 이런 탭을 읽는다.
+ * 판매자 한 명의 안전결제 명단을 읽는다. 명단은 그 판매자의 주문 시트 파일 안에 탭으로 둔다.
+ * (판매자마다 윗치폼 정산 파일이 따로 나오고, 그 판매자 주문과만 대조해야 하므로)
+ * 이런 탭을 읽는다(주문 탭 자체는 뺀다).
  * - 이름에 "안전결제"가 들어가거나 "건별 세부 내역"으로 시작하는 탭
  * - 이름이 달라도(예: "시트2") 위쪽 10행 안에 "주문번호"와 "정산 상태" 머리글이 있는 탭
  * 아이패드로는 대조에 필요한 주문번호·주문자명·주문 금액만 보낸다.
- * 명단을 못 찾았을 때 원인을 알 수 있도록 살펴본 파일과 탭 이름도 돌려준다.
+ * 명단을 못 찾았을 때 원인을 알 수 있도록 살펴본 탭 이름도 돌려준다.
  */
-function readSafePay_(admin) {
+function readSafePay_(ss, orderSheetId) {
   var result = { entries: [], tabs: [], errors: [], looked: [] };
-  scanSafePay_(admin.getSheets(), result, '관리용 시트 "' + admin.getName() + '"', null);
+  scanSafePay_(ss.getSheets(), result, '"' + ss.getName() + '"', orderSheetId);
   return result;
 }
 
@@ -253,26 +255,24 @@ function scanSafePay_(sheets, result, where, skipSheetId) {
   result.looked.push(where + ': ' + names.join(', '));
 }
 
-/** 시트 메뉴 "주문 조회 > 안전결제 명단 확인": 웹앱을 다시 배포하지 않아도 명단을 읽는지 바로 확인한다. */
+/** 시트 메뉴 "주문 조회 > 안전결제 명단 확인": 웹앱을 다시 배포하지 않아도 판매자별 명단을 읽는지 바로 확인한다. */
 function checkSafePay() {
   var admin = adminSpreadsheet_();
-  var sp = readSafePay_(admin);
-  try {
-    readSettings_(admin).sources.forEach(function (src) {
-      if (src.error) return;
-      try {
-        var opened = openSource_(src);
-        scanSafePay_(opened.ss.getSheets(), sp, src.name + ' 시트 파일', opened.sheet.getSheetId());
-      } catch (e) { /* 주문 시트 문제는 웹앱 화면에서 따로 알려 준다 */ }
-    });
-  } catch (e) { /* 설정 탭이 없어도 관리용 시트 결과는 보여 준다 */ }
-  var msg = sp.entries.length
-    ? '명단 ' + sp.entries.length + '건을 읽었어요.\n읽은 탭: ' + sp.tabs.join(', ')
-    : '안전결제 명단을 찾지 못했어요.';
-  msg += '\n\n살펴본 탭\n' + sp.looked.join('\n');
-  if (sp.errors.length) msg += '\n\n오류\n' + sp.errors.join('\n');
-  msg += '\n\n코드 버전: ' + APP_VERSION;
-  SpreadsheetApp.getUi().alert(msg);
+  var lines = readSettings_(admin).sources.map(function (src) {
+    if (src.error) return '■ ' + src.name + ': ' + src.error;
+    try {
+      var opened = openSource_(src);
+      var sp = readSafePay_(opened.ss, opened.sheet.getSheetId());
+      var head = sp.entries.length
+        ? '명단 ' + sp.entries.length + '건 (' + sp.tabs.join(', ') + ')'
+        : '명단 없음';
+      return '■ ' + src.name + ': ' + head + '\n   주문 탭: ' + opened.sheet.getName() + ' / 살펴본 탭: ' + sp.looked.join(', ') +
+        (sp.errors.length ? '\n   오류: ' + sp.errors.join(' / ') : '');
+    } catch (e) {
+      return '■ ' + src.name + ': 주문 시트를 열지 못했어요. ' + String(e && e.message || e);
+    }
+  });
+  SpreadsheetApp.getUi().alert('안전결제 명단 확인\n\n' + lines.join('\n\n') + '\n\n코드 버전: ' + APP_VERSION);
 }
 
 function nfc_(s) {

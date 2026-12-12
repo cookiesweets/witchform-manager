@@ -15,12 +15,13 @@ const code = loadCode();
 const data = {
   threshold: 30000,
   sources: [
-    { name: '서가람', color: '#2563eb', orders: code.extractOrders_(fixture('garam')) },
-    { name: '윤나래', color: '#db2777', orders: code.extractOrders_(fixture('narae')) }
+    { name: '서가람', color: '#2563eb', orders: code.extractOrders_(fixture('garam')),
+      safePay: { entries: code.extractSafePayEntries_(fixture('safepay-garam')), tabs: ['건별 세부 내역 (2건)'], errors: [], looked: ['"테스트 서가람 주문": 시트1, 건별 세부 내역'] } },
+    { name: '윤나래', color: '#db2777', orders: code.extractOrders_(fixture('narae')),
+      safePay: { entries: code.extractSafePayEntries_(fixture('safepay-narae')), tabs: ['건별 세부 내역 (3건)'], errors: [], looked: ['"테스트 윤나래 주문": 시트1, 건별 세부 내역'] } }
   ],
   completions: {},
   bonuses: {},
-  safePay: { entries: code.extractSafePayEntries_(fixture('safepay')), tabs: ['건별 세부 내역 (5건)'], errors: [], looked: ['관리용 시트 "테스트 부스 주문 관리": 설정, 완료기록, 특전지급, 건별 세부 내역'] },
   loadedAt: '2026-12-03 21:40:00'
 };
 

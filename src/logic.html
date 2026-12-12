@@ -184,10 +184,23 @@ var Logic = (function () {
     return m === 'order' || m === 'name';
   }
 
-  /** 손님의 (취소되지 않은) 주문 중 안전결제 대상 건수: { sure, maybe } */
-  function safePayCount(customer, idx) {
+  /**
+   * 판매자별 색인 만들기: { 판매자 이름: 색인 }. 판매자마다 자기 주문 시트 파일의 명단만 쓰고,
+   * 그 판매자 주문과만 대조한다(다른 판매자의 동명이인에게 표시가 붙지 않게).
+   */
+  function safePayBySource(sources) {
+    var map = {};
+    (sources || []).forEach(function (src) {
+      map[src.name] = safePayIndex((src.safePay || {}).entries, [src]);
+    });
+    return map;
+  }
+
+  /** 손님의 (취소되지 않은) 주문 중 안전결제 대상 건수: { sure, maybe }. bySource = safePayBySource 결과 */
+  function safePayCount(customer, bySource) {
     var r = { sure: 0, maybe: 0 };
     Object.keys(customer.bySource || {}).forEach(function (name) {
+      var idx = (bySource || {})[name];
       customer.bySource[name].forEach(function (o) {
         var m = safePayMatch(idx, o);
         if (m === 'maybe') r.maybe++; else if (m) r.sure++;
@@ -215,6 +228,7 @@ var Logic = (function () {
 
   /** 손님 한 명의 시트별 주문·금액과 부스 합계, 특전 여부. */
   function summarize(customer, sources, completions, bonuses, threshold, safePay) {
+    safePay = safePay || {};
     completions = completions || {};
     var qrCount = 0, qrOpen = 0, qrMaybe = 0;
     var boothTotal = 0;
@@ -224,7 +238,7 @@ var Logic = (function () {
           order: o,
           kind: statusKind(o.status),
           done: !!completions[completionKey(src.name, o.orderNo)],
-          safePay: safePayMatch(safePay, o)
+          safePay: safePayMatch(safePay[src.name], o)
         };
       });
       orders.sort(function (a, b) {
@@ -295,6 +309,7 @@ var Logic = (function () {
     formatWon: formatWon,
     safePayKeys: safePayKeys,
     safePayIndex: safePayIndex,
+    safePayBySource: safePayBySource,
     safePayMatch: safePayMatch,
     isSafePay: isSafePay,
     safePayCount: safePayCount,
