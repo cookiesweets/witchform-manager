@@ -13,7 +13,9 @@ var COMPLETION_TAB = '완료기록';
 var BONUS_TAB = '특전지급';
 // 안전결제(QR 인증) 명단 탭: 이름이 "안전결제"를 포함하거나 "건별 세부 내역"으로 시작하는 탭을 모두 읽는다.
 // 윗치폼 정산의 "건별 세부 내역" 엑셀을 가져오면 이 이름의 탭이 생긴다. 판매자마다 탭을 따로 둬도 된다.
-var SAFEPAY_TAB = /안전결제|^건별\s*세부\s*내역/;
+var SAFEPAY_TAB = /안전결제|^\s*건별\s*세부\s*내역/;
+// 화면 아래에 보이는 코드 버전. 아이패드에 새 코드가 배포됐는지 확인할 때 쓴다.
+var APP_VERSION = '2026-12-12e';
 
 // ---- 설정 탭의 위치 ---------------------------------------------------------
 // A1: "특전 기준 금액", B1: 금액
@@ -57,6 +59,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('주문 조회')
     .addItem('초기 설정 (처음 한 번)', 'setup')
+    .addItem('안전결제 명단 확인', 'checkSafePay')
     .addToUi();
 }
 
@@ -112,18 +115,26 @@ function getData() {
   var sources = settings.sources.map(function (src) {
     if (src.error) return { name: src.name, color: src.color, orders: [], error: src.error };
     try {
-      var values = readSourceValues_(src);
-      return { name: src.name, color: src.color, orders: extractOrders_(values) };
+      var opened = openSource_(src);
+      return {
+        name: src.name, color: src.color,
+        orders: extractOrders_(opened.sheet.getDataRange().getValues()),
+        safePay: readSafePay_(opened.ss, opened.sheet.getSheetId())
+      };
     } catch (err) {
       return { name: src.name, color: src.color, orders: [], error: String(err && err.message || err) };
     }
   });
+  // 예전 방식(관리용 시트에 넣은 명단)도 계속 읽는다. 모든 판매자 주문과 대조한다.
+  var adminSafePay = { entries: [], tabs: [], errors: [], looked: [] };
+  scanSafePay_(admin.getSheets(), adminSafePay, '관리용 시트 "' + admin.getName() + '"', null);
   return {
+    version: APP_VERSION,
+    adminSafePay: adminSafePay,
     threshold: settings.threshold,
     sources: sources,
     completions: latestState_(readLog_(admin, COMPLETION_TAB), function (r) { return r[1] + '|' + r[2]; }, '완료'),
     bonuses: latestState_(readLog_(admin, BONUS_TAB), function (r) { return r[1]; }, '지급'),
-    safePay: readSafePay_(admin),
     loadedAt: formatTime_(new Date())
   };
 }
@@ -183,13 +194,18 @@ function parseSourceRows_(rows) {
 }
 
 function readSourceValues_(src) {
+  return openSource_(src).sheet.getDataRange().getValues();
+}
+
+/** 주문 시트 파일과 읽을 탭을 연다. */
+function openSource_(src) {
   if (!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(src.url)) {
     throw new Error('시트 주소가 올바르지 않아요. 구글 시트 주소(https://docs.google.com/spreadsheets/...)를 넣어 주세요.');
   }
   var ss = SpreadsheetApp.openByUrl(src.url);
   var sheet = pickSheet_(ss.getSheets(), src.tab, src.url);
   if (!sheet) throw new Error(src.tab ? '"' + src.tab + '" 탭을 찾지 못했어요.' : '시트에 탭이 없어요.');
-  return sheet.getDataRange().getValues();
+  return { ss: ss, sheet: sheet };
 }
 
 /**
@@ -206,19 +222,29 @@ function pickSheet_(sheets, tabName, url) {
 }
 
 /**
- * 안전결제 명단을 모은다. 이런 탭을 읽는다.
+ * 판매자 한 명의 안전결제 명단을 읽는다. 명단은 그 판매자의 주문 시트 파일 안에 탭으로 둔다.
+ * (판매자마다 윗치폼 정산 파일이 따로 나오고, 그 판매자 주문과만 대조해야 하므로)
+ * 이런 탭을 읽는다(주문 탭 자체는 뺀다).
  * - 이름에 "안전결제"가 들어가거나 "건별 세부 내역"으로 시작하는 탭
- * - 이름이 달라도(예: "시트5") 위쪽 10행 안에 "주문번호"와 "정산 상태"(또는 "결제 방식") 머리글이 있는 탭
+ * - 이름이 달라도(예: "시트2") 위쪽 10행 안에 "주문번호"와 "정산 상태" 머리글이 있는 탭
  * 아이패드로는 대조에 필요한 주문번호·주문자명·주문 금액만 보낸다.
- * 한 탭을 못 읽어도 다른 탭은 계속 읽고 오류 문구만 붙인다.
+ * 명단을 못 찾았을 때 원인을 알 수 있도록 살펴본 탭 이름도 돌려준다.
  */
-function readSafePay_(admin) {
-  var result = { entries: [], tabs: [], errors: [] };
-  admin.getSheets().forEach(function (sheet) {
-    var name = sheet.getName();
+function readSafePay_(ss, orderSheetId) {
+  var result = { entries: [], tabs: [], errors: [], looked: [] };
+  scanSafePay_(ss.getSheets(), result, '"' + ss.getName() + '"', orderSheetId);
+  return result;
+}
+
+function scanSafePay_(sheets, result, where, skipSheetId) {
+  var names = [];
+  sheets.forEach(function (sheet) {
+    var name = String(sheet.getName());
+    names.push(name);
     if (name === SETTINGS_TAB || name === COMPLETION_TAB || name === BONUS_TAB) return;
+    if (skipSheetId != null && sheet.getSheetId() === skipSheetId) return;
     try {
-      if (!SAFEPAY_TAB.test(name)) {
+      if (!SAFEPAY_TAB.test(nfc_(name))) {
         var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
         if (lastRow < 1 || lastCol < 1) return;
         if (!looksLikeSafePay_(sheet.getRange(1, 1, Math.min(10, lastRow), lastCol).getDisplayValues())) return;
@@ -227,10 +253,39 @@ function readSafePay_(admin) {
       result.entries = result.entries.concat(entries);
       result.tabs.push(name + ' (' + entries.length + '건)');
     } catch (err) {
-      result.errors.push('"' + name + '" 탭: ' + String(err && err.message || err));
+      result.errors.push(where + '의 "' + name + '" 탭: ' + String(err && err.message || err));
     }
   });
-  return result;
+  result.looked.push(where + ': ' + names.join(', '));
+}
+
+/** 시트 메뉴 "주문 조회 > 안전결제 명단 확인": 웹앱을 다시 배포하지 않아도 판매자별 명단을 읽는지 바로 확인한다. */
+function checkSafePay() {
+  var admin = adminSpreadsheet_();
+  var lines = readSettings_(admin).sources.map(function (src) {
+    if (src.error) return '■ ' + src.name + ': ' + src.error;
+    try {
+      var opened = openSource_(src);
+      var sp = readSafePay_(opened.ss, opened.sheet.getSheetId());
+      var head = sp.entries.length
+        ? '명단 ' + sp.entries.length + '건 (' + sp.tabs.join(', ') + ')'
+        : '명단 없음';
+      return '■ ' + src.name + ': ' + head + '\n   주문 탭: ' + opened.sheet.getName() + ' / 살펴본 탭: ' + sp.looked.join(', ') +
+        (sp.errors.length ? '\n   오류: ' + sp.errors.join(' / ') : '');
+    } catch (e) {
+      return '■ ' + src.name + ': 주문 시트를 열지 못했어요. ' + String(e && e.message || e);
+    }
+  });
+  var adm = { entries: [], tabs: [], errors: [], looked: [] };
+  scanSafePay_(admin.getSheets(), adm, '관리용 시트', null);
+  lines.push('■ 관리용 시트(모든 판매자 공통, 예전 방식): ' + (adm.entries.length ? '명단 ' + adm.entries.length + '건 (' + adm.tabs.join(', ') + ')' : '명단 없음') +
+    (adm.errors.length ? '\n   오류: ' + adm.errors.join(' / ') : ''));
+  SpreadsheetApp.getUi().alert('안전결제 명단 확인\n\n' + lines.join('\n\n') + '\n\n코드 버전: ' + APP_VERSION);
+}
+
+function nfc_(s) {
+  s = String(s == null ? '' : s);
+  return s.normalize ? s.normalize('NFC') : s;
 }
 
 function readLog_(admin, tabName) {
@@ -310,14 +365,15 @@ function extractOrders_(values) {
 
 /** 머리글 칸 비교용: 공백을 모두 뺀다. "정산 상태" → "정산상태" */
 function headerKey_(v) {
-  return String(v == null ? '' : v).replace(/\s/g, '');
+  return nfc_(v).replace(/\s/g, '');
 }
 
 /** 위쪽 행들이 윗치폼 정산 "건별 세부 내역" 머리글처럼 보이는지. */
 function looksLikeSafePay_(rows) {
   return (rows || []).some(function (r) {
     var h = r.map(headerKey_);
-    return h.indexOf('주문번호') >= 0 && (h.indexOf('정산상태') >= 0 || h.indexOf('결제방식') >= 0);
+    // "정산 상태"는 정산 파일에만 있는 열이다. 주문 시트를 명단으로 잘못 읽지 않도록 꼭 요구한다.
+    return h.indexOf('주문번호') >= 0 && h.indexOf('정산상태') >= 0;
   });
 }
 

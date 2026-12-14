@@ -292,10 +292,10 @@
       call('getData').then(function (data) {
         state.data = data;
         state.customers = Logic.groupCustomers(data.sources);
-        state.safePay = Logic.safePayIndex((data.safePay || {}).entries || (data.safePay || {}).orderNos, data.sources);
+        state.safePay = Logic.safePayBySource(data.sources, (data.adminSafePay || {}).entries);
         if (state.active >= data.sources.length) state.active = -1;  // -1: 전체 보기
         state.loading = false;
-        $('loadedAt').textContent = '불러온 시각 ' + String(data.loadedAt).slice(11, 16);
+        $('loadedAt').textContent = '불러온 시각 ' + String(data.loadedAt).slice(11, 16) + (data.version ? ' · v' + data.version : '');
         render();
       }).catch(function (err) {
         state.loading = false;
@@ -468,23 +468,39 @@
       renderCandidates(box, list);
     }
 
-    /** 시작 화면: 안전결제 명단을 몇 건 읽었고, 주문 시트와 맞지 않는 건이 있는지. 명단이 없을 때도 알려 준다. */
+    /**
+     * 시작 화면: 판매자별 안전결제 명단 상태. 판매자 탭이면 그 판매자만, 전체 보기면 모두.
+     * 명단이 없는 판매자도 있을 수 있어(안전결제 손님이 없는 경우) 없을 때는 회색으로만 알린다.
+     */
     function renderSafePayStatus(box) {
-      var sp = state.data.safePay || {};
-      (sp.errors || []).forEach(function (e) { box.appendChild(el('div', { cls: 'card error' }, ['안전결제 명단을 읽지 못했어요. ' + e])); });
-      var n = state.safePay.entries.length;
-      var style = { textAlign: 'center', marginBottom: '10px' };
-      if (!n) {
-        box.appendChild(el('div', { cls: 'note', style: style, text: 'QR 인증(안전결제) 명단이 없어요. 관리용 시트에 윗치폼 "건별 세부 내역" 탭을 넣고 새로고침하세요.' }));
-        return;
+      var shown = isAll() ? state.data.sources : [activeSource()];
+      var adm = state.data.adminSafePay || {};
+      (adm.errors || []).forEach(function (e) { box.appendChild(el('div', { cls: 'card error' }, ['안전결제 명단을 읽지 못했어요. ' + e])); });
+      if ((adm.entries || []).length) {
+        box.appendChild(el('div', { cls: 'note', style: { textAlign: 'center', marginBottom: '6px' },
+          text: '관리용 시트 공통 명단 ' + adm.entries.length + '건 (' + (adm.tabs || []).join(', ') + ') · 모든 판매자와 대조' }));
       }
-      var missing = Logic.unmatchedSafePay(state.safePay, state.data.sources);
-      var text = 'QR 인증(안전결제) 명단 ' + n + '건을 불러왔어요' + (sp.tabs && sp.tabs.length ? ' (' + sp.tabs.join(', ') + ')' : '') + '.';
-      if (missing.length) {
-        text += ' 그중 ' + missing.length + '건은 주문 시트에서 찾지 못했어요: ' + missing.slice(0, 5).join(', ') + (missing.length > 5 ? ' 외' : '');
-        style.color = '#b91c1c';
-      }
-      box.appendChild(el('div', { cls: 'note', style: style, text: text }));
+      shown.forEach(function (src) {
+        if (src.error) return;
+        var sp = src.safePay || {};
+        (sp.errors || []).forEach(function (e) { box.appendChild(el('div', { cls: 'card error' }, [src.name + ' 안전결제 명단을 읽지 못했어요. ' + e])); });
+        var own = sp.entries || [];
+        var idx = Logic.safePayIndex(own, [src]);
+        var n = own.length;
+        var style = { textAlign: 'center', marginBottom: '6px' };
+        var text;
+        if (!n) {
+          text = src.name + ': QR 인증(안전결제) 명단 없음' + ((sp.looked || []).length ? ' · 살펴본 탭 ' + sp.looked.join(' / ') : '');
+        } else {
+          var missing = Logic.unmatchedSafePay(idx, [src]);
+          text = src.name + ': QR 인증(안전결제) 명단 ' + n + '건' + (sp.tabs && sp.tabs.length ? ' (' + sp.tabs.join(', ') + ')' : '');
+          if (missing.length) {
+            text += ' · 그중 ' + missing.length + '건은 이 판매자 주문에서 찾지 못했어요: ' + missing.slice(0, 5).join(', ') + (missing.length > 5 ? ' 외' : '');
+            style.color = '#b91c1c';
+          }
+        }
+        box.appendChild(el('div', { cls: 'note', style: style, text: text }));
+      });
     }
 
     /** 판매자 색 칩: 이 손님이 어느 판매자에게 몇 건 주문했는지. */
